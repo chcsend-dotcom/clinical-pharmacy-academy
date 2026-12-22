@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>臨床藥師手把手培訓學院 v2｜52 大單一專題 × 4,200+ 精選題庫總站</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="stylesheet" href="assets/shared.css" />
+</head>
+<body class="min-h-screen antialiased">
+
+  <header class="sticky top-0 z-30 bg-[var(--card)]/95 backdrop-blur border-b border-[var(--border)]">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center font-mono font-bold text-sm">Rx</div>
+        <div>
+          <div class="font-bold text-sm sm:text-base leading-tight">臨床藥師手把手培訓學院 v2（52 大單一專題拆分深化版）</div>
+          <div class="text-xs text-[var(--muted-foreground)]">一病一模組・每科六階段手把手 ＋ 漸進病例 (20–24關) ＋ 雙軌分級題庫 (每科 ≥80–104 題附詳解)</div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <span id="overall-progress-badge" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono">總進度：0 / 52 科</span>
+        <button type="button" onclick="openVersionModal()" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] font-medium">📋 歷次版本</button>
+        <button type="button" onclick="openAnalyticsModal()" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] font-medium">📊 點擊統計 <span id="hdr-click-badge" class="font-mono text-[var(--primary)] font-bold"></span></button>
+        <button type="button" onclick="toggleTheme()" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)]">🌓</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 sm:p-6 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1.5 max-w-2xl">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] text-xs font-mono font-bold">
+            BCCCP 重症 ＋ BCPS 一般臨床｜52 科全面支援 ✨點擊放大白話浮動詳解
+          </div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">52 大獨立專題・4,215 題實戰題庫（錯題本＋隨機抽考＋詳解）</h1>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+            不再把多個疾病硬塞在同一編號！每一個核心疾病／臨床主題獨立成一堂完整的六階段手把手課程，並配備 <strong>Stage 5 多位真實病人漸進演練（20–24 關）</strong> 與 <strong>Stage 6 大規模分級題庫（60–80 題＋分頁＋隨機 10 題模擬考＋錯題本重練）</strong>。
+          </p>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-xs shrink-0">
+          <div class="px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-center">
+            <div class="text-base font-bold font-mono text-[var(--primary)]">52</div>
+            <div class="text-[var(--muted-foreground)]">單一專題模組</div>
+          </div>
+          <div class="px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-center">
+            <div class="text-base font-bold font-mono text-[var(--chart-2)]">1,048</div>
+            <div class="text-[var(--muted-foreground)]">漸進病例關卡</div>
+          </div>
+          <div class="px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-center">
+            <div class="text-base font-bold font-mono text-[var(--success)]">3,167</div>
+            <div class="text-[var(--muted-foreground)]">分級專科考題</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3 pt-3 border-t border-[var(--border)]">
+        <input id="search-input" type="text" placeholder="搜尋單一疾病、藥物、指引（例：ERAS、圍手術期、休克、ECMO、BZRA、減量停藥、COPD、DKA、CRAB...）" class="flex-1 px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+        <div class="flex flex-wrap gap-1.5" id="cat-btns">
+          <button type="button" data-cat="all" class="pill-btn active px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium cursor-pointer">全部 (52)</button>
+          <button type="button" data-cat="cv" class="pill-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium cursor-pointer">心血管與休克 (9)</button>
+          <button type="button" data-cat="pulm" class="pill-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium cursor-pointer">肺臟呼吸 (4)</button>
+          <button type="button" data-cat="renal" class="pill-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium cursor-pointer">腎臟與電解質 (5)</button>
+          <button type="button" data-cat="endo" class="pill-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium cursor-pointer">內分泌營養 (6)</button>
+          <button type="button" data-cat="id" class="pill-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium cursor-pointer">感染症 (8)</button>
+          <button type="button" data-cat="neuro" class="pill-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium cursor-pointer">重症・神經・精神 (9)</button>
+          <button type="button" data-cat="gi_spec" class="pill-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium cursor-pointer">腸胃・腫瘤・特殊・實證 (11)</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="modules-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></section>
+  </main>
+
+  <footer class="max-w-6xl mx-auto px-4 py-6 text-center text-xs text-[var(--muted-foreground)] border-t border-[var(--border)] mt-6">
+    臨床藥師手把手培訓學院 v2｜52 大單一專題模組化超低流量架構（每科獨立載入・錯題本＋隨機模擬考・2024–2027 最新指引同步）
+  <div class="mt-2 text-[var(--muted-foreground)]">🇹🇼 <strong>台灣臨床實務提醒</strong>：本站依循歐美最新專科指引編寫，部分新藥（如 Bempedoic acid、Sotatercept、Sulbactam-durlobactam、Terlipressin 給藥規範及 Clozapine ANC 強制監測）實際臨床使用仍須以台灣 TFDA 仿單與健保給付規定為準。</div>
+  </footer>
+
+  <script src="assets/shared.js"></script>
+  <script>
+    const catalog = [
+      // CV & Shock (1-9)
+      { id: '01', file: 'modules/m01_shock.html', cat: 'cv', catLabel: '心血管與休克', title: '01. 休克血流動力學與升壓強心藥', sub: 'MAP=CO×SVR 模擬・四大休克・受體光譜・幫浦手算・外滲解毒・80題白話詳解', badge: 'SSC 2026' },
+      { id: '02', file: 'modules/m02_ecmo_mcs.html', cat: 'cv', catLabel: '心血管與休克', title: '02. ECMO、IABP 與 LVAD 重症機械循環藥學', sub: 'VV/VA-ECMO 親脂藥物吸附・抗凝監測・LVAD Warfarin+ASA 禁 DOAC', badge: 'ELSO 2021–2023' },
+      { id: '03', file: 'modules/m03_hf.html', cat: 'cv', catLabel: '心血管與休克', title: '03. 心衰竭（HFrEF / HFpEF）全程培訓', sub: 'ESC 2026 移除 HFmrEF 改兩表型(<50%/≥50%)・四柱 GDMT・STRONG-HF・ADVOR・ATTR-CM', badge: 'ESC 2026' },
+      { id: '04', file: 'modules/m04_acs.html', cat: 'cv', catLabel: '心血管與休克', title: '04. 急性冠心症（STEMI / NSTEMI）與血脂達標', sub: '2026/12 ACC MI 聲明（MONA退場・BB看EF・MINT輸血10・CLEAR SYNERGY・STREAM-2）・2026 血脂/初級預防・第五版 MI 定義', badge: 'ACC 2026/12 MI 聲明' },
+      { id: '05', file: 'modules/m05_af_doac.html', cat: 'cv', catLabel: '心血管與休克', title: '05. 心房顫動（AF）與 DOAC 抗凝精準管理', sub: 'ESC 2024 CHA₂DS₂-VA・4-DOAC 算藥・PAUSE・NCS/SCCM 2026 4F-PCC 優於 Andexanet', badge: 'ESC 2024 / NCS 2026' },
+      { id: '06', file: 'modules/m06_vte_pe.html', cat: 'cv', catLabel: '心血管與休克', title: '06. 靜脈血栓栓塞（DVT / PE）與特殊抗凝', sub: '2026 AHA/ACC PE A–E 分級與 PERT・ESC 分層・溶栓・單藥 vs 橋接 DOAC・CAT・APS', badge: 'AHA/ACC 2026 PE' },
+      { id: '07', file: 'modules/m07_hit.html', cat: 'cv', catLabel: '心血管與休克', title: '07. 肝素誘發血小板低下（HIT）專論', sub: '4Ts 評分計算・PF4/SRA・立即停肝素・Argatroban/Bivalirudin/Fondaparinux', badge: 'ASH HIT' },
+      { id: '08', file: 'modules/m08_acls_ttm.html', cat: 'cv', catLabel: '心血管與休克', title: '08. 心跳停止（AHA 2025 ACLS）與 ROSC 低溫照護', sub: 'IV 優於 IO・VF/pVT Epinephrine 時序・Amiodarone/Lidocaine・TTM', badge: 'AHA 2025' },
+      { id: '09', file: 'modules/m09_htn_emerg.html', cat: 'cv', catLabel: '心血管與休克', title: '09. 高血壓急症（AHA/ACC 2025）與主動脈剝離', sub: '廢除 Urgency 舊稱・首小時 ≤25%・主動脈剝離先 Esmolol 再 Nicardipine', badge: 'AHA/ACC 2025' },
+      // Pulmonary (10-13)
+      { id: '10', file: 'modules/m10_asthma.html', cat: 'pulm', catLabel: '肺臟呼吸', title: '10. 氣喘（GINA 2026）與重度急性氣喘發作', sub: 'Track 1 ICS-Formoterol MART 淘汰單用 SABA・生物製劑・急診 MgSO₄', badge: 'GINA 2026' },
+      { id: '11', file: 'modules/m11_copd.html', cat: 'pulm', catLabel: '肺臟呼吸', title: '11. 慢性阻塞性肺病（GOLD 2027）與 AECOPD', sub: 'GOLD 2027 Group A 首選 LAMA・Group E ≥1次惡化・Dupilumab/Mepolizumab・REDUCE 5天', badge: 'GOLD 2027' },
+      { id: '12', file: 'modules/m12_ards.html', cat: 'pulm', catLabel: '肺臟呼吸', title: '12. 急性呼吸窘迫症候群（ARDS）肺保護與俯臥位', sub: '4–8 mL/kg PBW 計算・Pplat ≤30・ΔP <15・俯臥位 ≥16h・保守輸液', badge: 'ATS / ESICM' },
+      { id: '13', file: 'modules/m13_pah.html', cat: 'pulm', catLabel: '肺臟呼吸', title: '13. 肺動脈高壓（PAH）四大路徑與危象管理', sub: 'NO/Endothelin/Prostacyclin/Sotatercept 四路徑・Epoprostenol 禁驟停・Riociguat 禁併 PDE-5i', badge: 'ESC/ERS PAH' },
+      // Renal & Electrolytes (14-18)
+      { id: '14', file: 'modules/m14_aki_hrs.html', cat: 'renal', catLabel: '腎臟與電解質', title: '14. 急性腎損傷（AKI）與肝腎症候群（HRS-AKI）', sub: 'KDIGO 分期・FENa/FEUrea・AEIOU・AGA 2024 Terlipressin・CA-AKI', badge: 'KDIGO / AGA 2024' },
+      { id: '15', file: 'modules/m15_ckd.html', cat: 'renal', catLabel: '腎臟與電解質', title: '15. 慢性腎病（CKD KDIGO 2024–2026）與併發症', sub: '2026 ESC/ERA CVD-CKD・KDIGO 2026 貧血鐵劑門檻(>700/≥40%)・四柱護腎 (FLOW)', badge: 'KDIGO / ESC 2026' },
+      { id: '16', file: 'modules/m16_crrt_pd.html', cat: 'renal', catLabel: '腎臟與電解質', title: '16. CRRT 連續腎臟替代調藥與 PD 腹膜炎', sub: 'CRRT 抗菌藥劑量/檸檬酸抗凝・ISPD 腹膜炎 IP 腹腔給藥＋黴菌預防', badge: 'KDIGO / ISPD 2022' },
+      { id: '17', file: 'modules/m17_abg.html', cat: 'renal', catLabel: '腎臟與電解質', title: '17. 酸鹼平衡（ABG）五步判讀與公式實戰', sub: 'Albumin 校正 cAG・Winter\'s Formula・Delta-Delta 混合型酸鹼計算器', badge: 'BCCCP 核心' },
+      { id: '18', file: 'modules/m18_electrolytes.html', cat: 'renal', catLabel: '腎臟與電解質', title: '18. 危急電解質（高血鉀・低血鈉 ODS・鈣磷鎂）', sub: '高血鉀三步驟護心/CKD 5U 胰島素・低血鈉 ≤6–8 與 DDAVP 煞車', badge: '重症急救核心' },
+      // Endocrine & Nutrition (19-24)
+      { id: '19', file: 'modules/m19_dka.html', cat: 'endo', catLabel: '內分泌營養', title: '19. 糖尿病酮酸中毒（DKA）與正常血糖 eDKA', sub: 'ADA/EASD 2024–2026・定量 β-OHB 取代 AG・輕中度 SC 胰島素・K+<3.5 先補鉀', badge: 'ADA 2027 / EASD' },
+      { id: '20', file: 'modules/m20_hhs.html', cat: 'endo', catLabel: '內分泌營養', title: '20. 高血糖高滲透壓狀態（HHS）最新共識', sub: '有效滲透壓 >300・先補平衡晶體液・0.05 U/kg/hr・首次明確解除標準', badge: 'ADA/EASD 2024–2026' },
+      { id: '21', file: 'modules/m21_t2dm_ckm.html', cat: 'endo', catLabel: '內分泌營養', title: '21. 第二型糖尿病（ADA 2027）與心腎代謝 CKM', sub: '2026/12/14 ADA 2027 早期 SGLT2i/GLP-1・全成人 CGM/GMI・Orforglipron・Resmetirom・Hypercortisolism', badge: 'ADA 2027' },
+      { id: '22', file: 'modules/m22_inpt_dm_obesity.html', cat: 'endo', catLabel: '內分泌營養', title: '22. 住院血糖（Basal-Bolus）與肥胖藥物治療', sub: 'ADA 2027 週劑基礎胰島素/AID/Glucagon 新制・高齡蛋白 0.8–1.2・Orforglipron・Semaglutide/Tirzepatide', badge: 'ADA 2027' },
+      { id: '23', file: 'modules/m23_thyroid_adrenal.html', cat: 'endo', catLabel: '內分泌營養', title: '23. 甲狀腺風暴、黏液水腫昏迷與腎上腺危象', sub: '先 PTU 等 1h 再給碘・Hydrocortisone 壓力劑量免加 Fludrocortisone', badge: 'ATA 2016 / ENDO' },
+      { id: '24', file: 'modules/m24_icu_nutrition.html', cat: 'endo', catLabel: '內分泌營養', title: '24. 重症營養支持（EN / PN）與再餵食症候群', sub: 'Early EN 24–48h・Refeeding 先給 Thiamine＋補 PO₄/K+/Mg²⁺・Propofol 1.1 kcal/mL', badge: 'ASPEN / ESPEN' },
+      // Infectious Diseases (25-32)
+      { id: '25', file: 'modules/m25_sepsis_pkpd.html', cat: 'id', catLabel: '感染症', title: '25. 敗血症（SSC 1h Bundle）與抗生素 PK/PD', sub: '%fT>MIC 延長輸注・Cmax/MIC・ARC 腎亢進・Vanc+Piptazo・Meropenem+VPA', badge: 'SSC 2026 / PK-PD' },
+      { id: '26', file: 'modules/m26_vanc_tdm.html', cat: 'id', catLabel: '感染症', title: '26. Vancomycin AUC/MIC 400–600 與抗菌藥 TDM', sub: '貝氏/雙點 AUC 計算・負荷劑量 25–30 mg/kg・Aminoglycoside 延長間隔', badge: 'IDSA/ESCMID 2026 SAB' },
+      { id: '27', file: 'modules/m27_mdro.html', cat: 'id', catLabel: '感染症', title: '27. 多重抗藥革蘭氏陰性菌（IDSA 2026 AMR）', sub: 'ESBL・AmpC Cefepime・CRE KPC/NDM 協同・CRAB Sulbactam-durlobactam・DTR-PA', badge: 'IDSA 2026 AMR / 2025 cUTI' },
+      { id: '28', file: 'modules/m28_cdi.html', cat: 'id', catLabel: '感染症', title: '28. 艱難梭菌感染（CDI）分級與復發防治', sub: 'Fidaxomicin 一線首選・猛爆型高劑量 PO Vanc + IV Metro・Bezlotoxumab/FMT', badge: 'IDSA / SHEA' },
+      { id: '29', file: 'modules/m29_antifungal.html', cat: 'id', catLabel: '感染症', title: '29. 侵襲性黴菌感染（念珠菌・麴菌）與抗黴菌 TDM', sub: '念珠菌首選 Echinocandin・麴菌 Voriconazole TDM 1–5.5・Isavuconazole QTc', badge: 'ECMM 2025 / IDSA 2026' },
+      { id: '30', file: 'modules/m30_meningitis.html', cat: 'id', catLabel: '感染症', title: '30. 急性細菌性腦膜炎與中樞神經系統感染', sub: '>50歲加 Ampicillin・首劑前給 Dexamethasone・CSF 穿透力與腦室炎劑量', badge: 'IDSA 2004 / 2017 CNS' },
+      { id: '31', file: 'modules/m31_hiv_oi.html', cat: 'id', catLabel: '感染症', title: '31. HIV 抗反轉錄病毒治療（ART）與伺機性感染', sub: 'DHHS 2026/09 取消 DTG/3TC 50萬限制・DOR/ISL・CAB-LA 突破改 DRV・OI 預防', badge: 'DHHS 2026/09' },
+      { id: '32', file: 'modules/m32_tb_ie_surg.html', cat: 'id', catLabel: '感染症', title: '32. 結核病（2025 4個月新療程）、心內膜炎、骨髓炎與手術預防', sub: '2HPZM/2HPM・MDR-TB BPaLM・PVE Rifampin 時機・OVIVA・Cefazolin ≥120kg 3g', badge: 'ATS/CDC 2025' },
+      // Critical Care, Neuro & Psych (33-40)
+      { id: '33', file: 'modules/m33_padis_nmb.html', cat: 'neuro', catLabel: '重症・神經・精神', title: '33. ICU 止痛、鎮靜、譫妄（PADIS 2025）與 NMB', sub: '止痛優先・Dexmedetomidine 優於 Propofol・Melatonin・PRIS・Cisatracurium', badge: 'SCCM PADIS 2025' },
+      { id: '34', file: 'modules/m34_stroke_ich.html', cat: 'neuro', catLabel: '重症・神經・精神', title: '34. 急性缺血性中風（2026）與出血性中風（ICH）', sub: 'AHA/ASA 2026 TNK 0.25・NCS/SCCM 2026 ICH 反轉 4F-PCC 優於 Andexanet(禁併用)', badge: 'AHA / NCS 2026' },
+      { id: '35', file: 'modules/m35_sah_icp.html', cat: 'neuro', catLabel: '重症・神經・精神', title: '35. 蜘蛛膜下腔出血（aSAH）與腦壓升高（ICP）', sub: 'Nimodipine 60mg Q4H 禁靜脈針筒黑框・3%/23.4% 高張鹽水 vs Mannitol Osm Gap', badge: 'AHA 2023 / NCS 2020' },
+      { id: '36', file: 'modules/m36_se_sci.html', cat: 'neuro', catLabel: '重症・神經・精神', title: '36. 重積性癲癇（ESETT）與急性脊髓損傷（SCI）', sub: '一線足量 BZD・二線 LEV 60/FOS 20/VPA 40 等價・SCI MAP ≥85–90 禁常規類固醇', badge: 'ESETT / NCS' },
+      { id: '37', file: 'modules/m37_psych_schiz_bp.html', cat: 'neuro', catLabel: '重症・神經・精神', title: '37. 思覺失調症（Clozapine）與雙相情緒障礙症（Lithium）', sub: 'SGA・Clozapine ANC 與戒菸 CYP1A2 中毒・Lithium 0.6–1.2 與三大升鋰藥', badge: 'APA / FDA 2025 Clozapine' },
+      { id: '38', file: 'modules/m38_psych_mdd_anx.html', cat: 'neuro', catLabel: '重症・神經・精神', title: '38. 重度憂鬱症（MDD）、焦慮症與失眠治療', sub: 'SSRI/SNRI/Bupropion・血清素症候群・焦慮長期避 BZD・失眠 CBT-I/DORA', badge: 'CANMAT 2023 / APA' },
+      { id: '39', file: 'modules/m39_neuro_chronic.html', cat: 'neuro', catLabel: '重症・神經・精神', title: '39. 巴金森氏症、偏頭痛（2024 CGRP）與重症肌無力', sub: 'Levodopa 準時給藥禁阻斷劑・AHS 2024 CGRP 一線・MG 禁用 FQ/Macrolide/MgSO₄', badge: 'AHS 2024 / AAN' },
+      { id: '40', file: 'modules/m40_tox_burn_sjs.html', cat: 'neuro', catLabel: '重症・神經・精神', title: '40. 臨床毒理解毒劑、燒燙傷、SJS/TEN 與緩和醫療', sub: '八大解毒劑・Parkland 計算・HLA-B*1502/5801・末期 Opioid 與 Glycopyrrolate', badge: 'AHA 2023 Tox / ABA' },
+      // GI, Onc, Rheum, Special & EBM (41-50)
+      { id: '41', file: 'modules/m41_sup_ugib.html', cat: 'gi_spec', catLabel: '腸胃・腫瘤・特殊・實證', title: '41. 壓力性潰瘍預防（SUP 2024）與上消化道出血', sub: '2024 SUP 單純插管不常規給藥與轉出停藥・靜脈曲張 Octreotide+Ceftriaxone', badge: 'SCCM/ASHP 2024' },
+      { id: '42', file: 'modules/m42_cirrhosis_panc.html', cat: 'gi_spec', catLabel: '腸胃・腫瘤・特殊・實證', title: '42. 肝硬化併發症（SBP / HE）與急性胰臟炎', sub: 'SBP Albumin 1.5/1.0 g/kg・Lactulose+Rifaximin・WATERFALL LR 中度輸液', badge: 'ACG 2026 HE / Cirrhosis' },
+      { id: '43', file: 'modules/m43_gerd_pud_ibs.html', cat: 'gi_spec', catLabel: '腸胃・腫瘤・特殊・實證', title: '43. GERD、H. pylori（ACG 2024）、IBS 與腸造口給藥', sub: '14天鉍劑四合一 BQT / Vonoprazan・IBS-D/C・短腸/造口禁 ER/XR/EC', badge: 'ACG 2024' },
+      { id: '44', file: 'modules/m44_hepatitis.html', cat: 'gi_spec', catLabel: '腸胃・腫瘤・特殊・實證', title: '44. 慢性 B 型與 C 型病毒性肝炎治療專論', sub: 'B 肝 Entecavir 空腹/TAF 與再活化預防・C 肝 DAA 禁忌 (Child B/C・Amiodarone)', badge: 'AASLD/IDSA 2025 HBV' },
+      { id: '45', file: 'modules/m45_oncology.html', cat: 'gi_spec', catLabel: '腸胃・腫瘤・特殊・實證', title: '45. 腫瘤支持照護（NCCN 2026）：CINV・FN・TLS・癌痛', sub: 'HEC 四聯(+Olanzapine)・FN 黃金 1h・TLS Rasburicase 禁 G6PD・Opioid 轉換', badge: 'NCCN 2026' },
+      { id: '46', file: 'modules/m46_gout_rheum.html', cat: 'gi_spec', catLabel: '腸胃・腫瘤・特殊・實證', title: '46. 痛風（Gout）與自體免疫關節炎（RA / SLE）', sub: 'UA <6・HLA-B*5801・MTX 每週一次警訊・生物製劑前篩 LTBI/HBV・HCQ 視網膜', badge: 'ACR 2020/2021/2024' },
+      { id: '47', file: 'modules/m47_pad_di.html', cat: 'gi_spec', catLabel: '腸胃・腫瘤・特殊・實證', title: '47. 周邊動脈疾病（PAD 2024）與尿崩症（AVP-D / AVP-R）', sub: 'COMPASS Rivaroxaban 2.5mg+ASA・Cilostazol 禁心衰・DDAVP vs 腎因 Lithium', badge: 'ACC/AHA 2024' },
+      { id: '48', file: 'modules/m48_geriatrics.html', cat: 'gi_spec', catLabel: '腸胃・腫瘤・特殊・實證', title: '48. 高齡藥學（Beers 2023・骨鬆・失智・BPH・OAB・OA）', sub: 'Denosumab 禁驟停・Donepezil-Oxybutynin 處方瀑布・Finasteride 降 PSA 50%', badge: 'Beers 2025 + ACR 2026 OA' },
+      { id: '49', file: 'modules/m49_ob_peds_vax.html', cat: 'gi_spec', catLabel: '腸胃・腫瘤・特殊・實證', title: '49. 懷孕產科急症、兒科用藥與 ACIP/IDSA 2026–2027 疫苗', sub: '子癲症 MgSO₄・PPH TXA・IDSA 2026–2027 免疫低下呼吸道疫苗(COVID/流感/RSV)・兒童 CAP・RSV ≥50歲', badge: 'ACIP / IDSA 2026–27' },
+      { id: '50', file: 'modules/m50_ebm_qi.html', cat: 'gi_spec', catLabel: '腸胃・腫瘤・特殊・實證', title: '50. 實證藥學（EBM）、生物統計與藥事品管（QI / ADR）', sub: '雙互動計算器 (NNT/2×2)・統計檢定・95% CI 與 ITT/PP・FMEA/RCA/PDSA・Naranjo', badge: 'BCPS 20% 核心' },
+      { id: '51', file: 'modules/m51_bzra_deprescribing.html', cat: 'neuro', catLabel: '重症・神經・精神', title: '51. BZD 與 Z-drugs（BZRA）失眠焦慮處方、黑框警訊與減量停藥全攻略', sub: 'TFDA 2026（297頁・25篇國際指引）・LOT 原則・12藥PK與等效計算器・ASAM 2025 雙曲線減量・NICE NG215・CCSMH・WHO 2023・104題實戰', badge: 'TFDA 2026・ASAM 2025' },
+      { id: '52', file: 'modules/m52_eras_perioperative.html', cat: 'gi_spec', catLabel: '腸胃・腫瘤・特殊・實證', title: '52. ERAS 術後加速康復、圍手術期用藥與抗凝管理（含快速藥品查詢器）', sub: 'UpToDate 2026 三大專論（183頁）・🔍 42藥 ERAS 即時速查器・DrEaMing・PAUSE 抗凝・4F-PCC・STOP-or-NOT・GLP-1/SGLT2i・104題實戰', badge: 'UpToDate 2026・ERAS' }
+    ];
+
+    let curCat = 'all';
+    let curSearch = '';
+
+    function getModProgress(id) {
+      try {
+        const raw = window.localStorage.getItem('cpa2_mod_' + id);
+        if (!raw) return { stages: 0, answered: 0 };
+        const d = JSON.parse(raw);
+        return { stages: (d.stages || []).length, answered: Object.keys(d.quizAns || {}).length };
+      } catch (e) { return { stages: 0, answered: 0 }; }
+    }
+
+    function renderGrid() {
+      let finishedMods = 0;
+      catalog.forEach(m => { if (getModProgress(m.id).stages >= 6) finishedMods++; });
+      document.getElementById('overall-progress-badge').textContent = `總進度：${finishedMods} / ${catalog.length} 科`;
+
+      const filtered = catalog.filter(m => {
+        const okCat = curCat === 'all' || m.cat === curCat;
+        const q = curSearch.trim().toLowerCase();
+        const okQ = !q || (m.title + m.sub + m.badge + m.catLabel).toLowerCase().includes(q);
+        return okCat && okQ;
+      });
+
+      document.getElementById('modules-grid').innerHTML = filtered.map(m => {
+        const prog = getModProgress(m.id);
+        const pct = Math.round((prog.stages / 6) * 100);
+        return `
+          <a href="${m.file}" class="block bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 hover:border-[var(--primary)] transition flex flex-col justify-between space-y-3 no-underline text-[var(--foreground)]">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="px-2 py-0.5 rounded bg-[var(--content)] text-[var(--muted-foreground)] font-medium">${m.catLabel}</span>
+                <span class="px-2 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-mono font-bold">${m.badge}</span>
+              </div>
+              <h2 class="font-bold text-sm sm:text-base leading-snug">${m.title}</h2>
+              <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${m.sub}</p>
+            </div>
+            <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between text-xs gap-2">
+              <div class="flex items-center gap-2">
+                <div class="w-14 h-1.5 rounded-full bg-[var(--content)] overflow-hidden">
+                  <div class="h-full bg-[var(--success)]" style="width:${pct}%"></div>
+                </div>
+                <span class="font-mono text-[var(--muted-foreground)]">${prog.stages}/6 · ${prog.answered}題 · 👁${getModClicks(m.id)}</span>
+              </div>
+              <span class="font-bold text-[var(--primary)] shrink-0">開始學習 →</span>
+            </div>
+          </a>
+        `;
+      }).join('');
+      updateHeaderClickBadge();
+    }
+
+    // ==================== VERSION CHANGELOG (YYYY/MM/DD/HH/MM) ====================
+    const versionHistory = [
+      {
+        ver: '2026/12/23/01/52',
+        tag: '🚨 2026/12 ACC MI 聲明 ＆ IDSA 2026–27 疫苗更新',
+        title: '整合 2026/12/17 ACC 心肌梗塞藥物治療科學聲明（JACC）並全面複檢 52 科至 2026 年底最新指引',
+        items: [
+          'M04（2026/12/17 ACC 心肌梗塞藥物治療科學聲明，Kontos et al., JACC）：全面整合 MONA 退場（氧氣限 SpO₂ ≤90%、節制 Morphine/Fentanyl、Cangrelor 銜接紅線）、Beta-blocker 看 LVEF 大翻轉（<50% 必用、≥50% 穩定病人 5 試驗統合分析 HR 0.97 無益）、MINT 輸血例外（所有 ACS 維持 Hb >8、原發性 MI 寬鬆目標 10 g/dL、續發性 MI 除外）、PCI 抗凝兩大 Class 3 Harm 紅線（12h 內 Enoxaparin 禁轉 UFH、禁單用 Fondaparinux）與 BRIGHT-4、STREAM-2 ≥75 歲半劑量 Tenecteplase、PARADISE-MI 早期不建議 ARNI 取代 ACEi、MRA 出院前啟動、CLEAR SYNERGY Colchicine 急性期無效、IAMI 住院流感疫苗與戒菸 NRT（避電子菸）、LV 血栓 DOAC 替代 Warfarin 及 SCAD/懷孕用藥。',
+          'M49（2026/12 IDSA 2026–2027 免疫低下成人與兒童季節性呼吸道疫苗臨床指引）：新增 COVID-19（更新株可間隔 ≥2 月追加）、非活性流感疫苗（高危優選高劑量/佐劑/重組、禁用活性鼻噴 LAIV）、成人 RSV 疫苗、避開 B 細胞清除療法高峰期與家人包圍保護（Cocooning）實戰指引。',
+          '全站 52 科同步複檢至 2026/12/22：確認其餘 50 科皆已涵蓋至最新發布版（ADA 2027、GOLD 2027、ESC 2026 HF、2026 AHA/ACC PE、NCS/SCCM 2026 ICH、ACG 2026 HE/Cirrhosis、ACR 2026 OA 等），並為所有新增卡片配備大字體白話浮動詳解。'
+        ]
+      },
+      {
+        ver: '2026/12/15/22/56',
+        tag: '🔥 ADA 2027 ＆ 2026/12 最新指引總更新',
+        title: '全站 52 科深度檢視：同步 2026/12/14 甫發布 ADA 2027 與 7 項 2026 年底最新國際指引（共升級 11 科）',
+        items: [
+          'M19 / M21 / M22（2026/12/14 ADA Standards of Care 2027）：SGLT2i 與 GLP-1 RA 正式躍居流程圖最頂端自診斷早期導入（取消未達標才併用限制）、CGM 擴編至所有治療成人（Grade A）並認可 GMI 替代 HbA1c、納入每週一次基礎胰島素、Resmetirom 治 F2–F3 MASH、代償性肝硬化續用 Statin（失代償停用）、高齡蛋白質上調至 0.8–1.2 g/kg/day、FDA 核准首款雙重連續血糖＋血酮監測裝置與口服 Orforglipron。',
+          'M04（2026/12/10 ACC/AHA 心血管初級預防新指引，取代 2019 版）：導入全生命週期心血管健康（Life-Course CVH）與 PREVENT™ 風險方程式＋CAC 決策。',
+          'M01 / M25（SSC 2026 床邊更新）：新增急性復甦期後體液過載之「主動去水（Active Fluid Removal）」條件式建議，並反對常規經驗性抗黴菌。',
+          'M14（KDIGO 2026 AKI/AKD 草案前瞻）：納入 7 天內血清 Cystatin C ≥1.5 倍基準值；M26 納入 2026/09 IDSA/ESCMID 首部金黃色葡萄球菌菌血症（SAB）聯合共識（48h 結構化再評估）。',
+          'M42（ACG 2026 肝性腦病變＆2026/12 肝硬化預防照護指引）：擇期 TIPS 術前 14 天啟動 Rifaximin 並持續 ≥6 個月；M48 納入 ACR 2026 退化性關節炎新指引（首度條件式支持 GLP-1 治肥胖膝 OA、強化反對 PRP 與幹細胞注射）；M49 納入 2026 IDSA/PIDS 兒童 CAP 新指引。'
+        ]
+      },
+      {
+        ver: '2026/12/15/22/40',
+        tag: '✨ 全站 52 科白話浮動詳解全面上線',
+        title: '完成全站 52 大專題全面擴展：761 個知識區塊 ＋ 4,208 題全數支援「點擊放大・超白話浮動詳解」',
+        items: [
+          '分 5 大批次完成 M02–M52（連同 M01 共全站 52 科）全面升級：點擊任一知識卡片、表格、SOP 防線或作答後的題目詳解，即彈出大字體高閱讀性浮動視窗，滑鼠移出即自動變回原本樣式。',
+          '全站共 761 個知識區塊全面配備「專屬生活比喻 ＋ 關鍵醫學縮寫白話翻譯 ＋ 逐句逐項拆解 ＋ 臨床查房提醒」，讓新手實習生與資深藥師皆能自由切換速讀與深度模式。',
+          '全站 4,208 題（Stage 5 漸進病例 1,048 關 ＋ Stage 6 專科題庫 3,160 題）100% 配備超詳細白話解說（生活比喻＋正解完整推理＋錯誤選項逐一排雷），全數通過 106 張 SVG XML 與 Node.js 零錯誤自動化稽核。'
+        ]
+      },
+      {
+        ver: '2026/12/15/22/24',
+        tag: '✨ 互動白話詳解試辦（M01）',
+        title: '01. 休克血流動力學與升壓強心藥：全新上線「點擊放大白話浮動視窗」與 80 題超詳細白話解析',
+        items: [
+          '全新點擊放大浮動引擎（shared.css / shared.js）：點擊任一知識卡片、受體方塊、SOP 防線或題目詳解，即彈出大字體高閱讀性浮動視窗；滑鼠移出視窗自動恢復原貌（亦可按 Esc 或點擊空白處關閉）。',
+          'M01 全 23 個知識區塊全面撰寫「手把手超白話逐句拆解」（含生活比喻、公式白話翻譯與床邊值班陷阱），解決原本精簡版對新手太濃縮的痛點。',
+          'M01 全 80 題（Stage 5 病例 20 關 ＋ Stage 6 專科題庫 60 題）全面升級超詳細白話解說（核心比喻＋正解詳解＋錯誤選項逐一排雷），作答後點擊解析框即可放大閱讀。'
+        ]
+      },
+      {
+        ver: '2026/12/12/06/52',
+        tag: '2026/12 全站最新指引同步',
+        title: '全面檢視 52 科並同步 2026 下半年至 2027 年 9 大關鍵國際指引更新',
+        items: [
+          'M05 / M34（NCS & SCCM 2026/09/24 聚焦更新）：Factor Xa 抑制劑相關 ICH 正式建議優先使用 4F-PCC 而非 Andexanet alfa（ANNEXA-I 血栓事件 10.3% vs 5.6% 且無死亡/功能獲益、美國已於 2025/12 停售），並明文禁止合併使用 4F-PCC 與 Andexanet alfa。',
+          'M21（ADA/EASD 2026/10/02 T2DM 共識）：新增對多重指引治療後仍屬難治型 T2DM 之成人進行次發性高血糖標靶篩檢——特別是高皮質醇血症（Hypercortisolism，約佔難治個案 25%，CATALYST 試驗 / 1-mg 隔夜 DST），並整合 2026 AHA/ACC/ADA/ASN CKM 指引。',
+          'M11（GOLD 2027，2026/11 發布）：Group A（GOLD 1–2 氣流受限）初始治療更新為明確推薦首選 LAMA（僅無法取得/負擔時才改短效），同步更新互動決策器。',
+          'M03（ESC 2026/08 心衰竭）：移除 HFmrEF，全面簡化為 HFrEF（LVEF <50%）與 HFpEF（LVEF ≥50%）兩大表型＋Stages A–D；M04 同步 2026 ACC/AHA 血脂指引（PREVENT、LDL-C <55/<70/<100、終身測 Lp(a)）與第五版 MI 通用定義。',
+          'M06 納入 2026 AHA/ACC/CHEST 首部成人急性 PE 指引（淘汰 Massive/Submassive、改採 A–E 五級分類與 PERT）；M15 納入 2026 ESC/ERA CVD-CKD 聯合篩檢與 KDIGO 2026 貧血鐵劑暫停門檻（Ferritin >700 / TSAT ≥40%）；M49 同步 2026 成人疫苗 RSV 高危門檻下修至 ≥50 歲。'
+        ]
+      },
+      {
+        ver: '2026/12/02/17/41',
+        tag: '新增第 52 專題',
+        title: '全新擴編第 52 專題：ERAS 術後加速康復、圍手術期用藥與抗凝管理（內建 42 藥快速查詢器・104 題深化版）',
+        items: [
+          '完整整合 UpToDate © 2026 三大權威專論（共 183 頁）：《非心臟大手術 ERAS 總論》、《圍手術期抗凝血劑管理》與《圍手術期慢性用藥管理》。',
+          '內建臨床神器「🔍 ERAS ＆ 圍手術期藥物快速查詢器」：收錄 42 筆核心藥物／類別，支援中英文學名與關鍵字秒查、8 大分類篩選與熱門快捷鍵，即時顯示術前停藥天數、術中／NPO 替代與術後重啟建議。',
+          '涵蓋最新重磅實證：ASA 2023 清澈液體 2h 禁食、淘汰常規 Gabapentinoids/BZD/Dexmedetomidine、PAUSE 抗凝精準停藥（含 Dabigatran CrCl 30–50 高出血停 4 天）、Warfarin 橋接與 4F-PCC 15 分鐘緊急反轉、STOP-or-NOT (JAMA 2024) ACEi/ARB、SGLT2i 停 3–4 天、GLP-1 RA 週劑停 1 週、Lithium/MAOI/Naltrexone 及中草藥停 1 週。',
+          '配備 3 張原創向量 SVG 圖解、6 項術前門診與查房 SOP、6 位真實手術病人漸進演練（24 關）與 80 題雙軌專科題庫（共 104 題附詳解），全站總題庫突破 4,215 題。'
+        ]
+      },
+      {
+        ver: '2026/12/02/13/57',
+        tag: '新增第 51 專題',
+        title: '全新擴編第 51 專題：BZD 與 Z-drugs（BZRA）失眠焦慮處方、黑框警訊與減量停藥全攻略（104 題深化版）',
+        items: [
+          '完整精讀台灣食藥署 TFDA 2026（115年7月）297 頁官方彙整手冊，濃縮橫跨美、英、加、澳、歐、新加坡與 WHO 共 25 篇國際指引。',
+          'Stage 1–3 涵蓋 GABA-A 全腦抑制、LOT 葡糖醛酸化原則、12 種 BZD 完整 PK 與 VA/DoD 2021 vs Ashton 2002 等效對照表、三大 FDA 黑框警訊、7 國法規紅線（新加坡 >8 週轉介、WHO 2023 mhGAP）、ASAM 2025 聯合減量指引（每次減 5%–10%、末期雙曲線放慢、禁用 Flumazenil、併 Opioid 配發 Naloxone、孕期鼓勵哺乳）及 3 張原創純向量 SVG 圖解。',
+          '內建互動工具「BZRA 雙軌等效劑量換算 ＆ ASAM 2025 個人化減量時程計算器」（支援 12 種常用 BZD/Z-drugs 即時風險分層與 6 階段減量階梯）。',
+          '大幅擴編實戰測驗：Stage 4（6 項藥師安全檢核 SOP）、Stage 5（6 位真實病人 × 4 關 = 24 關）與 Stage 6（80 題雙軌分級專科題庫，全專題共 104 題附詳解），全站總題庫突破 4,111 題。'
+        ]
+      },
+      {
+        ver: '2026/12/01/11/55',
+        tag: '2026/12 全站稽核更新',
+        title: '對照 2026 年 12 月最新國際指引完成 7 大專題升級、2 項法規更新與全站年份校準',
+        items: [
+          'M01 / M25：更新為 SSC 2026 敗血症成人指引（強調院前至出院後連續照護、高齡個人化血壓與快速分子診斷），修正舊標示 SSC 2021–2025。',
+          'M10 氣喘升級 GINA 2026（擴大 AIR 策略、OCS 管理與急性惡化出院銜接）；M27 升級 IDSA 2026 AMR ＋ 2025 cUTI；M29 納入 2025 全球念珠菌病（ECMM/ISHAM/ASM）與 IDSA 2026 SOT 麴菌預防；M45 升級 NCCN 2026（Antiemesis v2.2026）。',
+          'M31 HIV 同步 US DHHS 2026/09 重大改版（依 DOLCE 試驗取消 DTG/3TC 起始 50 萬病毒量限制，並同步更新互動計算器與題庫，新增 DOR/ISL 轉換）；M44 同步 AASLD/IDSA 2025 B 肝指引（不確定期 Grey Zone 個人化評估＋孕期第 28 週 TDF/TAF 至分娩停藥）。',
+          'M37 補註美國 FDA 2025 廢除 Clozapine REMS（並對照台灣 TFDA 仍嚴格監測 ANC）；M48 補註 2025/07 AGS Beers Alternatives List；修正 M13 標題為「四大路徑」、M46 標註 ACR 2020/2021/2024，並補齊全站學會指引年份與台灣 TFDA/健保實務備註。'
+        ]
+      },
+      {
+        ver: '2026/12/01/08/42',
+        tag: '功能更新',
+        title: '新增「歷次版本浮動視窗」與「全站點擊率統計中心」',
+        items: [
+          '首頁頂部新增「📋 歷次版本」浮動視窗，以 YYYY/MM/DD/HH/MM 格式完整紀錄每次改版與指引更新歷程。',
+          '新增「📊 點擊統計」浮動視窗：自動追蹤首頁累積造訪（支援跨裝置公開計數＋本機備援）、各模組卡片即時點擊數（👁）、熱門學習專題 Top 10 長條圖與 7 大領域點擊佔比。'
+        ]
+      },
+      {
+        ver: '2026/12/01/08/25',
+        tag: '指引＋品管升級',
+        title: '全 50 科深度健檢：同步 2025–2026 最新指引、4,007 題選項平衡與 SVG 零裁切',
+        items: [
+          'M04 急性冠心症：新增 2025 ACC/AHA ACS（Class I：PCI 後 1 個月轉 Ticagrelor 單藥）、2025 ESC/EAS 血脂（Strike Early & Strong / Bempedoic acid）與 2026 ACC/AHA（Lp(a) Class I）。',
+          'M15 慢性腎病：新增 KDIGO 2026 CKD 貧血指引（睽違 14 年首度改版，更積極 IV 鐵劑與 ESA 仍為一線首選優於 HIF-PHI）。',
+          'M21 / M22 糖尿病：新增 ADA 2026（CGM 直接推薦擴大至非胰島素 T2DM、早期併用 SGLT2i + GLP-1 RA 與住院延續 CGM/AID）。',
+          '全站 4,007 題完成 A/B/C/D 選項均勻平衡校正（各約 25%）；修復 14 份模組共 25 處 SVG 右緣溢位；Stage 6 新增即時正確率 % 與上下頁按鈕。'
+        ]
+      },
+      {
+        ver: '2026/11/28/15/32',
+        tag: 'v2 重大改版',
+        title: '50 大單一專題徹底拆分上線（4,007 題原創詳解大題庫）',
+        items: [
+          '全面拆分為 50 科「一病／一主題一模組」（涵蓋 BCCCP 重症 ＋ BCPS 一般臨床 100% 藍圖）。',
+          '全站擴充至 100 張原創純向量 SVG 圖表、250 位漸進病例（1,000 關）與 3,007 題雙軌分級題庫（共 4,007 題附詳解）。',
+          '全新智慧刷題引擎：支援每頁 10 題分頁、Level 1/2 難度篩選、🎲 隨機抽 10 題模擬考與 🔴 錯題本一鍵重練。'
+        ]
+      },
+      {
+        ver: '2026/11/28/06/48',
+        tag: '穩定性修復',
+        title: '沙盒環境防呆與跨層導覽修復',
+        items: [
+          '全面為 localStorage 加上 try/catch 安全保護，解決嚴格沙盒預覽環境下按鈕無反應問題。',
+          '加入 postMessage 跨層通訊，確保「返回總站首頁」與跨模組進度同步在任何裝置皆順暢運作。'
+        ]
+      },
+      {
+        ver: '2026/11/28/06/36',
+        tag: 'v1 初版架構',
+        title: '建立六階段手把手臨床藥師培訓架構（26 科初版）',
+        items: [
+          '確立 Stage 1–6 手把手教學標準（生理直覺 → 檢驗判讀 → 藥理手算 → 查房 SOP → 漸進病例 → 雙軌評量）。',
+          '導入純向量 SVG 與分檔按需載入超省流量設計（單頁僅 ~48–112 KB、零外部圖影）。'
+        ]
+      }
+    ];
+
+    // ==================== CLICK & VISIT ANALYTICS ====================
+    let globalVisits = null;
+    function getClicksObj() {
+      try { return JSON.parse(window.localStorage.getItem('cpa2_clicks') || '{}'); } catch (e) { return {}; }
+    }
+    function getModClicks(id) {
+      return getClicksObj()[id] || 0;
+    }
+    function getHomeVisits() {
+      try { return parseInt(window.localStorage.getItem('cpa2_home_visits') || '0', 10) || 0; } catch (e) { return 0; }
+    }
+    function incHomeVisits() {
+      try {
+        const next = getHomeVisits() + 1;
+        window.localStorage.setItem('cpa2_home_visits', String(next));
+      } catch (e) {}
+      // Lightweight optional cross-device counter (2s timeout, zero blocking)
+      try {
+        const ctrl = new AbortController();
+        setTimeout(() => ctrl.abort(), 2500);
+        fetch('https://api.counterapi.dev/v1/tw-clinical-pharmacy/visits/up', { signal: ctrl.signal })
+          .then(r => r.ok ? r.json() : null)
+          .then(d => {
+            if (d && typeof d.count === 'number') {
+              globalVisits = d.count;
+              updateHeaderClickBadge();
+              const modal = document.getElementById('analytics-modal');
+              if (modal && !modal.classList.contains('hidden')) renderAnalytics();
+            }
+          })
+          .catch(() => {});
+      } catch (e) {}
+    }
+    function updateHeaderClickBadge() {
+      const clicks = getClicksObj();
+      const totalClicks = Object.values(clicks).reduce((a, b) => a + b, 0);
+      const badge = document.getElementById('hdr-click-badge');
+      if (badge) {
+        badge.textContent = globalVisits !== null ? `(${globalVisits} 人次)` : `(${totalClicks} 次)`;
+      }
+    }
+
+    window.openVersionModal = function () {
+      const box = document.getElementById('version-list');
+      box.innerHTML = versionHistory.map((v, i) => `
+        <div class="p-4 rounded-xl bg-[var(--content)] border ${i === 0 ? 'border-[var(--primary)]' : 'border-[var(--border)]'} space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-mono text-xs sm:text-sm font-bold text-[var(--primary)]">${v.ver}</span>
+            <span class="px-2 py-0.5 rounded text-xs font-bold ${i === 0 ? 'bg-[var(--primary)] text-white' : 'bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]'}">${v.tag}</span>
+          </div>
+          <div class="font-bold text-sm text-[var(--foreground)]">${v.title}</div>
+          <ul class="list-disc pl-5 space-y-1 text-xs text-[var(--muted-foreground)] leading-relaxed">
+            ${v.items.map(it => `<li>${it}</li>`).join('')}
+          </ul>
+        </div>
+      `).join('');
+      document.getElementById('version-modal').classList.remove('hidden');
+    };
+
+    window.closeVersionModal = function () {
+      document.getElementById('version-modal').classList.add('hidden');
+    };
+
+    function renderAnalytics() {
+      const clicks = getClicksObj();
+      const totalClicks = Object.values(clicks).reduce((a, b) => a + b, 0);
+      const localVisits = getHomeVisits();
+
+      document.getElementById('an-global-visits').textContent = globalVisits !== null ? globalVisits.toLocaleString() : '離線 / 未連線';
+      document.getElementById('an-local-visits').textContent = localVisits.toLocaleString();
+      document.getElementById('an-total-clicks').textContent = totalClicks.toLocaleString();
+
+      // Top 10 clicked modules
+      const ranked = catalog.map(m => ({ ...m, c: clicks[m.id] || 0 }))
+        .filter(m => m.c > 0)
+        .sort((a, b) => b.c - a.c)
+        .slice(0, 10);
+
+      const topEl = document.getElementById('an-top-list');
+      if (!ranked.length) {
+        topEl.innerHTML = '<div class="p-4 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs text-center text-[var(--muted-foreground)]">尚未有專題點擊紀錄，點擊首頁任一專題開始學習後即會自動統計排行！</div>';
+      } else {
+        const maxC = ranked[0].c || 1;
+        topEl.innerHTML = ranked.map((m, idx) => {
+          const w = Math.max(8, Math.round((m.c / maxC) * 100));
+          return `
+            <div class="space-y-1 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="truncate font-medium"><strong class="font-mono text-[var(--primary)] mr-1">#${idx + 1}</strong>${m.title}</span>
+                <span class="font-mono font-bold shrink-0">${m.c} 次</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-[var(--content)] overflow-hidden">
+                <div class="h-full bg-[var(--primary)] rounded-full" style="width:${w}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Category breakdown
+      const catNames = { cv: '心血管與休克', pulm: '肺臟呼吸', renal: '腎臟與電解質', endo: '內分泌營養', id: '感染症', neuro: '重症・神經・精神', gi_spec: '腸胃・腫瘤・特殊・實證' };
+      const catCounts = {};
+      catalog.forEach(m => { catCounts[m.cat] = (catCounts[m.cat] || 0) + (clicks[m.id] || 0); });
+      document.getElementById('an-cat-grid').innerHTML = Object.keys(catNames).map(k => {
+        const val = catCounts[k] || 0;
+        const pct = totalClicks > 0 ? Math.round((val / totalClicks) * 100) : 0;
+        return `
+          <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] flex items-center justify-between text-xs">
+            <span class="text-[var(--muted-foreground)]">${catNames[k]}</span>
+            <span class="font-mono font-bold">${val} 次 (${pct}%)</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.openAnalyticsModal = function () {
+      renderAnalytics();
+      document.getElementById('analytics-modal').classList.remove('hidden');
+    };
+
+    window.closeAnalyticsModal = function () {
+      document.getElementById('analytics-modal').classList.add('hidden');
+    };
+
+    window.resetAnalytics = function () {
+      try {
+        window.localStorage.removeItem('cpa2_clicks');
+        window.localStorage.removeItem('cpa2_home_visits');
+      } catch (e) {}
+      renderGrid();
+      renderAnalytics();
+    };
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { closeVersionModal(); closeAnalyticsModal(); }
+    });
+
+    document.getElementById('search-input').addEventListener('input', e => { curSearch = e.target.value; renderGrid(); });
+    document.querySelectorAll('#cat-btns button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        curCat = btn.getAttribute('data-cat');
+        document.querySelectorAll('#cat-btns button').forEach(b => {
+          b.classList.toggle('active', b === btn);
+          if (b !== btn) b.classList.add('bg-[var(--content)]'); else b.classList.remove('bg-[var(--content)]');
+        });
+        renderGrid();
+      });
+    });
+
+    incHomeVisits();
+    renderGrid();
+  </script>
+
+  <!-- ==================== FLOATING MODAL 1: VERSION CHANGELOG ==================== -->
+  <div id="version-modal" onclick="if(event.target===this) closeVersionModal()" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">📋 歷次版本更新紀錄</h3>
+          <div class="text-xs text-[var(--muted-foreground)] font-mono">版本格式：YYYY/MM/DD/HH/MM（台灣時間 UTC+8）</div>
+        </div>
+        <button type="button" onclick="closeVersionModal()" class="px-3 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs font-bold cursor-pointer hover:border-[var(--primary)]">✕ 關閉</button>
+      </div>
+      <div id="version-list" class="p-5 overflow-y-auto space-y-3 scrollbar-thin"></div>
+    </div>
+  </div>
+
+  <!-- ==================== FLOATING MODAL 2: CLICK & VISIT ANALYTICS ==================== -->
+  <div id="analytics-modal" onclick="if(event.target===this) closeAnalyticsModal()" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">📊 全站點擊率與熱門學習專題統計</h3>
+          <div class="text-xs text-[var(--muted-foreground)]">即時追蹤全站公開累積造訪人次與本機各專題點擊排行</div>
+        </div>
+        <button type="button" onclick="closeAnalyticsModal()" class="px-3 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs font-bold cursor-pointer hover:border-[var(--primary)]">✕ 關閉</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-5 scrollbar-thin">
+        <div class="grid grid-cols-3 gap-2.5 text-center text-xs">
+          <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">🌐 全站累積造訪</div>
+            <div id="an-global-visits" class="text-lg font-bold font-mono text-[var(--primary)] mt-0.5">...</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">📱 本機首頁造訪</div>
+            <div id="an-local-visits" class="text-lg font-bold font-mono text-[var(--chart-2)] mt-0.5">0</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">👆 本機專題點擊</div>
+            <div id="an-total-clicks" class="text-lg font-bold font-mono text-[var(--success)] mt-0.5">0</div>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="font-bold text-sm">🔥 熱門學習專題排行（Top 10）</div>
+          <div id="an-top-list" class="space-y-2.5"></div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="font-bold text-sm">📂 七大臨床領域點擊分佈</div>
+          <div id="an-cat-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+
+        <div class="pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+          <span>註：全站累積造訪為公開跨裝置計數；各專題細項點擊紀錄儲存在本機瀏覽器。</span>
+          <button type="button" onclick="resetAnalytics()" class="px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--error)]">重置本機點擊紀錄</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
