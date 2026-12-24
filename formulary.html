@@ -163,7 +163,14 @@
           <h2 style="margin:0;font-size:16px;color:var(--primary-dark);">⚖️ 成人藥品並排比較器（最多 3 藥同框對照）</h2>
           <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">所有比較欄位 100% 擷取自本機 DynaMed / UpToDate / Micromedex 成人實證文獻；點擊藥典卡片上的「⚖️ 比較」即可加入。</div>
         </div>
-        <button id="btnClearCompare" class="btn-outline">🗑️ 清空比較清單</button>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <div class="seg-group" id="cmpLangGroup" title="切換比較表語言">
+            <button class="seg-btn active" data-lang="zh">🇹🇼 中文對照</button>
+            <button class="seg-btn" data-lang="en">🇺🇸 英文原文</button>
+            <button class="seg-btn" data-lang="bi">🔀 中英雙語</button>
+          </div>
+          <button id="btnClearCompare" class="btn-outline">🗑️ 清空比較清單</button>
+        </div>
       </div>
       <div id="compareContent"></div>
     </section>
@@ -208,7 +215,12 @@
           <h2 id="detailModalTitle" class="modal-title">藥品名稱</h2>
           <div id="detailModalSub" class="modal-sub"></div>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+          <div class="modal-lang-group" id="modalLangGroup" title="切換中／英文對照版本">
+            <button class="modal-lang-btn active" data-mlang="zh">🇹🇼 中文對照</button>
+            <button class="modal-lang-btn" data-mlang="en">🇺🇸 英文原文</button>
+            <button class="modal-lang-btn" data-mlang="bi">🔀 中英雙語</button>
+          </div>
           <button id="btnModalCompare" class="btn-top" style="padding:5px 11px;font-size:12px;display:none;">⚖️ 加入比較</button>
           <button id="btnModalFav" class="btn-top" style="padding:5px 11px;font-size:12px;display:none;">⭐ 收藏</button>
           <button id="btnModalClose" class="modal-close" title="關閉 (Esc)">✕ 關閉</button>

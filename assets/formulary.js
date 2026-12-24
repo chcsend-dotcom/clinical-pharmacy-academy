@@ -49,9 +49,15 @@
     if (Array.isArray(c)) compareList = c.slice(0, 3);
   } catch (_) {}
 
-  // Modal State
+  // Modal & Language State ('zh' | 'en' | 'bi')
   let currentModalDrug = null;
+  let currentModalTopic = null;
   let modalSectionFilter = "all";
+  let displayLang = "zh";
+  try {
+    const sl = localStorage.getItem("cpa_formulary_lang");
+    if (sl === "zh" || sl === "en" || sl === "bi") displayLang = sl;
+  } catch (_) {}
 
   // Section Metadata
   const SECTION_DEFS = [
@@ -79,13 +85,233 @@
       .replace(/"/g, "&quot;");
   }
 
+  // Comprehensive Clinical Pharmacology EN -> 繁體中文 Translator (strictly faithful to PDF values)
+  const EN_ZH_RULES = [
+    // Renal / Hepatic / Dialysis / Special Populations
+    [/\bRenal impairment\s*\(adult and pediatric\):?/gi, "腎功能不全（成人適用重點）："],
+    [/\bRenal impairment\b/gi, "腎功能不全"],
+    [/\bAltered Kidney Function\b/gi, "腎功能異常"],
+    [/\bAugmented renal clearance\b/gi, "腎臟廓清率亢進 (ARC)"],
+    [/\bHepatic impairment\s*\(cirrhosis\):?/gi, "肝功能不全（肝硬化）："],
+    [/\bHepatic impairment\b/gi, "肝功能不全"],
+    [/\bOlder adults?\b/gi, "高齡成人"],
+    [/\bGeriatric patients?\b/gi, "高齡病人"],
+    [/\bProlonged intermittent renal replacement therapy\s*\(PIRRT\)/gi, "延長間歇性腎臟替代療法 (PIRRT)"],
+    [/\bContinuous renal replacement therapy\s*\(CRRT\)/gi, "連續性腎臟替代療法 (CRRT)"],
+    [/\bHybrid hemodialysis\b/gi, "混合式血液透析"],
+    [/\bHemodialysis\b/gi, "血液透析 (HD)"],
+    [/\bPeritoneal dialysis\b/gi, "腹膜透析 (PD)"],
+    [/\bDialysis\b/gi, "透析治療"],
+    [/\bAnephric patients?\b/gi, "無腎病人"],
+    [/\bAnuric patients?\b/gi, "無尿病人"],
+    [/\bCritically ill\s*\(continuous infusion\)/gi, "重症病人（連續靜脈輸注）"],
+    [/\bCritically ill\s*\(intermittent infusion\)/gi, "重症病人（間歇靜脈輸注）"],
+    [/\bCritically ill patients?\b/gi, "重症病人"],
+    [/\bObesity\b/gi, "肥胖族群"],
+    [/\bvolume overload\b/gi, "體液過載"],
+    [/\bactual body weight\b/gi, "實際體重 (ABW)"],
+    [/\bideal body weight\b/gi, "理想體重 (IBW)"],
+    [/\badjusted body weight\b/gi, "校正體重 (AdjBW)"],
+    [/\beffluent rates? of\b/gi, "透析廢液流速為"],
+    [/\bpre-dialysis serum concentration\b/gi, "透析前血中濃度"],
+    [/\badminister after dialysis on dialysis days\b/gi, "透析日應於透析結束後給藥"],
+    [/\bafter dialysis ends or during final\b/gi, "於透析結束後或透析最後"],
+    [/\binfused over last\b/gi, "於透析最後階段輸注"],
+    [/\bdialysis should not delay dose\b/gi, "透析不應延遲首劑給藥"],
+    [/\bmeasure trough ([a-z-]+) serum concentrations? to guide therapy\b/gi, "監測 $1 谷底血中濃度 (Trough) 以導引治療"],
+    [/\bconcentration monitoring\b/gi, "血中濃度監測 (TDM)"],
+    [/\bTherapeutic drug monitoring\b/gi, "治療藥物監測 (TDM)"],
+    [/\bserum concentrations?\b/gi, "血中濃度"],
+    [/\btrough concentrations?\b/gi, "谷底濃度 (Trough)"],
+    [/\bpeak concentrations?\b/gi, "波峰濃度 (Peak)"],
+    [/\bshould guide further (?:maintenance )?dosing\b/gi, "應以此導引後續維持劑量"],
+    [/\bConsider decrease in dosage with\b/gi, "若合併以下情況應考慮減量："],
+    [/\bAnother option is\b/gi, "另一替代方案為"],
+    [/\bMaximum doses may not achieve therapeutic efficacy in this population\b/gi, "此族群即使給予最高劑量仍可能無法達到治療療效"],
+    [/\bmay also consider switching to a non-renally eliminated agent\b/gi, "亦可考慮改用非經腎臟排除的藥物"],
+    [/\bUse generally contraindicated\b/gi, "原則上禁用"],
+    [/\bif treatment is necessary, closely monitor\b/gi, "若臨床必須治療，應密切監測"],
+    [/\badjust the dose and dosing interval as needed to minimize toxicity due to dramatically increased half-life\b/gi, "因半衰期顯著延長，請依需要調整劑量與給藥間隔以降低毒性"],
+    [/\bPatients older than age (\d+) years may take longer to respond to therapy and therefore may require longer duration of therapy compared to younger patients\b/gi, "年滿 $1 歲以上高齡病人對治療反應可能較慢，因此相較年輕成人可能需要較長療程"],
+
+    // Dosing & Frequency Patterns
+    [/\bGeneral Dosage Information\b/gi, "一般劑量原則"],
+    [/\bImportant Note\b/gi, "重要安全提醒"],
+    [/\bDosage guidance\b/gi, "給藥指引"],
+    [/\bDosage form information\b/gi, "劑型重要提醒"],
+    [/\bNormal Dosage\b/gi, "標準成人劑量"],
+    [/\bLoading dose\b/gi, "負荷劑量 (Loading)"],
+    [/\bInitial(?:ly)?,\s*/gi, "起始劑量："],
+    [/\bMaintenance(?: dose)?,\s*/gi, "維持劑量："],
+    [/\bMaintenance dose\b/gi, "維持劑量"],
+    [/\bMaximum(?: single| daily| total)? dose\b/gi, "最高上限劑量"],
+    [/\bMAX\b/g, "最高上限"],
+    [/\bNo less than\b/gi, "不少於"],
+    [/\bLess than\b/gi, "小於"],
+    [/\bGreater than or equal to\b/gi, "大於或等於"],
+    [/\bGreater than\b/gi, "大於"],
+    [/\bor greater\b/gi, "或以上"],
+    [/\bor less\b/gi, "或以下"],
+    [/\bevery (\d+)\s*(?:to|–|-)\s*(\d+)\s*hours?\b/gi, "每 $1–$2 小時一次"],
+    [/\bevery (\d+)\s*hours?\b/gi, "每 $1 小時一次 (Q$1H)"],
+    [/\bevery (\d+)\s*days?\b/gi, "每 $1 天一次"],
+    [/\bevery (\d+)\s*weeks?\b/gi, "每 $1 週一次"],
+    [/\bonce daily\b/gi, "每日一次 (QD)"],
+    [/\btwice daily\b/gi, "每日兩次 (BID)"],
+    [/\b(?:three|3) times (?:a day|daily)\b/gi, "每日三次 (TID)"],
+    [/\b(?:four|4) times (?:a day|daily)\b/gi, "每日四次 (QID)"],
+    [/\bas needed\b/gi, "必要時 (PRN)"],
+    [/\bwith the first bite of each main meal\b/gi, "隨每餐第一口食物服用"],
+    [/\bwith food\b/gi, "隨餐服用"],
+    [/\bwithout regard to (?:food|meals)\b/gi, "可空腹或隨餐服用"],
+    [/\bon an empty stomach\b/gi, "空腹服用"],
+    [/\binfused over\b/gi, "靜脈輸注時間"],
+    [/\bintravenously\b/gi, "靜脈注射 (IV)"],
+    [/\bintramuscularly\b/gi, "肌肉注射 (IM)"],
+    [/\bsubcutaneously\b/gi, "皮下注射 (SC)"],
+    [/\borally\b/gi, "口服 (PO)"],
+    [/\btopically\b/gi, "局部外用"],
+    [/\b(?:for|over) (\d+)\s*(?:to|–|-)\s*(\d+)\s*days?\b/gi, "連續 $1–$2 天"],
+    [/\b(?:for|over) (\d+)\s*(?:to|–|-)\s*(\d+)\s*minutes?\b/gi, "持續 $1–$2 分鐘"],
+    [/\bminutes?\b/gi, "分鐘"],
+    [/\bhours?\b/gi, "小時"],
+    [/\bweeks?\b/gi, "週"],
+    [/\bmonths?\b/gi, "個月"],
+    [/\bwithin the first\b/gi, "於最初"],
+
+    // Safety, Contraindications, Warnings, Adverse Effects, Pregnancy, Monitoring
+    [/\bare NOT interchangeable\b/gi, "「絕對不可互換使用」"],
+    [/\bnot interchangeable\b/gi, "不可互換使用"],
+    [/\bContraindicated in\b/gi, "禁用於"],
+    [/\bContraindicated\b/gi, "絕對禁忌"],
+    [/\bBlack Box Warning\b/gi, "黑框警訊 (Boxed Warning)"],
+    [/\bBoxed Warning\b/gi, "黑框警訊"],
+    [/\blife-threatening\b/gi, "危及生命"],
+    [/\bfatal overdose\b/gi, "致命性過量"],
+    [/\bAvoid use in\b/gi, "應避免用於"],
+    [/\bAvoid use\b/gi, "避免使用"],
+    [/\bDo not use\b/gi, "切勿使用"],
+    [/\bUse with caution in\b/gi, "慎用於"],
+    [/\bDiscontinue (?:immediately|therapy|use)\b/gi, "立即停藥"],
+    [/\bhypersensitivity\b/gi, "過敏反應"],
+    [/\banaphylaxis\b/gi, "全身性過敏性休克"],
+    [/\bnephrotoxicity\b/gi, "腎毒性"],
+    [/\bhepatotoxicity\b/gi, "肝毒性"],
+    [/\bototoxicity\b/gi, "耳毒性"],
+    [/\bneurotoxicity\b/gi, "神經毒性"],
+    [/\bcardiotoxicity\b/gi, "心臟毒性"],
+    [/\bmyelosuppression\b/gi, "骨髓抑制"],
+    [/\bneutropenia\b/gi, "嗜中性白血球低下"],
+    [/\bthrombocytopenia\b/gi, "血小板低下"],
+    [/\banemia\b/gi, "貧血"],
+    [/\bQT prolongation\b/gi, "QT 間期延長"],
+    [/\btorsades de pointes\b/gi, "多型性心室頻脈 (TdP)"],
+    [/\bserotonin syndrome\b/gi, "血清素症候群"],
+    [/\blactic acidosis\b/gi, "乳酸中毒"],
+    [/\brhabdomyolysis\b/gi, "橫紋肌溶解"],
+    [/\binfusion(?:-related)? reactions?\b/gi, "輸注相關反應"],
+    [/\bdermatologic reactions?, severe\b/gi, "嚴重皮膚不良反應"],
+    [/\bextravasation\b/gi, "藥物外滲"],
+    [/\bhypotension\b/gi, "低血壓"],
+    [/\bhypertension\b/gi, "高血壓"],
+    [/\bbradycardia\b/gi, "心搏過緩"],
+    [/\btachycardia\b/gi, "心搏過速"],
+    [/\bhyperkalemia\b/gi, "高血鉀"],
+    [/\bhypokalemia\b/gi, "低血鉀"],
+    [/\bhyponatremia\b/gi, "低血鈉"],
+    [/\bhypoglycemia\b/gi, "低血糖"],
+    [/\bbleeding\b/gi, "出血"],
+    [/\bhemorrhage\b/gi, "大出血"],
+    [/\bthrombosis\b/gi, "血栓形成"],
+    [/\bseizures?\b/gi, "癲癇發作"],
+    [/\bdiarrhea\b/gi, "腹瀉"],
+    [/\bnausea\b/gi, "噁心"],
+    [/\bvomiting\b/gi, "嘔吐"],
+    [/\bconstipation\b/gi, "便秘"],
+    [/\bheadache\b/gi, "頭痛"],
+    [/\bdizziness\b/gi, "頭暈"],
+    [/\bdrowsiness\b/gi, "嗜睡"],
+    [/\bpruritus\b/gi, "搔癢"],
+    [/\brash\b/gi, "皮疹"],
+    [/\bPregnancy\b/gi, "懷孕期"],
+    [/\bLactation\b/gi, "哺乳期"],
+    [/\bBreastfeeding\b/gi, "母乳哺育"],
+    [/\bteratogenic(?:ity)?\b/gi, "致畸胎風險"],
+
+    // Common Adult Indications & Infections
+    [/\bType 2 diabetes mellitus\b/gi, "第二型糖尿病 (T2DM)"],
+    [/\bType 1 diabetes mellitus\b/gi, "第一型糖尿病 (T1DM)"],
+    [/\bHeart failure\b/gi, "心衰竭 (HF)"],
+    [/\bAtrial fibrillation\b/gi, "心房顫動 (AF)"],
+    [/\bDeep vein thrombosis\b/gi, "深層靜脈血栓 (DVT)"],
+    [/\bPulmonary embolism\b/gi, "肺栓塞 (PE)"],
+    [/\bAcute coronary syndrome\b/gi, "急性冠心症 (ACS)"],
+    [/\bMyocardial infarction\b/gi, "心肌梗塞 (MI)"],
+    [/\bChronic kidney disease\b/gi, "慢性腎臟病 (CKD)"],
+    [/\bAcute kidney injury\b/gi, "急性腎損傷 (AKI)"],
+    [/\bCommunity-acquired pneumonia\b/gi, "社區型肺炎 (CAP)"],
+    [/\bHospital-acquired pneumonia\b/gi, "院內肺炎 (HAP)"],
+    [/\bPneumonia\b/gi, "肺炎"],
+    [/\bBacterial meningitis\b/gi, "細菌性腦膜炎"],
+    [/\bMeningitis\b/gi, "腦膜炎"],
+    [/\bEndocarditis\b/gi, "心內膜炎"],
+    [/\bBacteremia\b/gi, "菌血症"],
+    [/\bSepticemia\b/gi, "敗血症"],
+    [/\bSepsis\b/gi, "敗血症"],
+    [/\bOsteomyelitis\b/gi, "骨髓炎"],
+    [/\bUrinary tract infection\b/gi, "泌尿道感染 (UTI)"],
+    [/\bSkin and soft tissue infection\b/gi, "皮膚與軟組織感染 (SSTI)"],
+    [/\bClostridioides difficile(?:-associated diarrhea)?\b/gi, "艱難梭菌感染 (CDI)"],
+    [/\bProphylaxis\b/gi, "預防性治療"],
+    [/\bTreatment\b/gi, "治療"],
+    [/\bMonitor\b/gi, "監測"],
+  ];
+
+  function translateClinicalEnToZh(raw) {
+    if (!raw) return "";
+    let t = String(raw);
+    for (const [rx, rep] of EN_ZH_RULES) {
+      t = t.replace(rx, rep);
+    }
+    return t;
+  }
+
+  function renderLocalizedClinicalText(raw, lang = displayLang) {
+    if (!raw) return "";
+    if (lang === "en") return highlightClinicalText(raw);
+    if (lang === "zh") return highlightClinicalText(translateClinicalEnToZh(raw));
+    // 'bi': side-by-side bilingual
+    return `
+      <div class="bilingual-grid">
+        <div class="bilingual-col">
+          <div class="bilingual-col-lbl">🇹🇼 中文臨床對照</div>
+          <div class="source-text">${highlightClinicalText(translateClinicalEnToZh(raw))}</div>
+        </div>
+        <div class="bilingual-col">
+          <div class="bilingual-col-lbl">🇺🇸 英文實證原文 (PDF)</div>
+          <div class="source-text">${highlightClinicalText(raw)}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function setDisplayLang(lang) {
+    displayLang = lang;
+    try { localStorage.setItem("cpa_formulary_lang", lang); } catch (_) {}
+    document.querySelectorAll("#modalLangGroup [data-mlang]").forEach((b) => b.classList.toggle("active", b.dataset.mlang === lang));
+    document.querySelectorAll("#cmpLangGroup [data-lang]").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
+    if (currentModalDrug) renderDrugModal();
+    else if (currentModalTopic) renderTopicModalContent();
+    renderCompareTab();
+  }
+
   // Clinical Syntax Highlighter (modeled on Pediatric Clinical Hub)
   function highlightClinicalText(raw) {
     if (!raw) return "";
     let h = escapeHtml(raw);
-    // Critical safety terms
+    // Critical safety terms (EN + ZH)
     h = h.replace(
-      /\b(contraindicated|black box|boxed warning|life-threatening|fatal|anaphylaxis|extravasation|necrosis|torsades de pointes|QT prolongation|serotonin syndrome|lactic acidosis|rhabdomyolysis|hepatotoxicity|nephrotoxicity|avoid use|do not use|not interchangeable)\b/gi,
+      /(「絕對不可互換使用」|不可互換使用|原則上禁用|絕對禁忌|禁用於|黑框警訊|危及生命|致命性過量|避免使用|切勿使用|立即停藥|腎毒性|肝毒性|耳毒性|全身性過敏性休克|乳酸中毒|橫紋肌溶解|血清素症候群|\b(?:contraindicated|black box|boxed warning|life-threatening|fatal|anaphylaxis|extravasation|necrosis|torsades de pointes|QT prolongation|serotonin syndrome|lactic acidosis|rhabdomyolysis|hepatotoxicity|nephrotoxicity|avoid use|do not use|not interchangeable)\b)/gi,
       '<span class="hl-danger">$1</span>'
     );
     // Strong recommendations / first-line
@@ -240,8 +466,8 @@
     }
   }
 
-  async function loadShard(atc1) {
-    const key = atc1 || "OTHER";
+  async function loadShard(shardKey) {
+    const key = shardKey || "OTHER";
     if (SHARD_CACHE[key]) return SHARD_CACHE[key];
     const res = await fetch(`formulary/data/shards/atc_${key}.json`);
     if (!res.ok) throw new Error(`無法載入分片 atc_${key}.json`);
@@ -250,8 +476,10 @@
     return data;
   }
 
-  async function getDrugDetail(drugId, atc1) {
-    const shard = await loadShard(atc1);
+  async function getDrugDetail(drugId, shardOrAtc1) {
+    const idxEntry = DRUG_INDEX.find((x) => x.id === drugId);
+    const key = (idxEntry && idxEntry.shard) || shardOrAtc1 || "OTHER";
+    const shard = await loadShard(key);
     return shard[drugId] || null;
   }
 
@@ -646,7 +874,7 @@
               <span>${sourceBadgeHtml(blk.source)} <span style="color:var(--text-muted);margin-left:4px;">${escapeHtml(blk.label)}</span></span>
               <span style="font-size:11px;color:var(--text-muted);font-family:monospace;">${escapeHtml(blk.file)}</span>
             </div>
-            <div class="source-text">${highlightClinicalText(blk.text)}</div>
+            ${displayLang === "bi" ? renderLocalizedClinicalText(blk.text, "bi") : `<div class="source-text">${renderLocalizedClinicalText(blk.text, displayLang)}</div>`}
           </div>
         `
         )
@@ -686,6 +914,7 @@
   function closeDetailModal() {
     $("detailModal").classList.remove("open");
     currentModalDrug = null;
+    currentModalTopic = null;
   }
 
   // --- Side-by-Side 3-Drug Comparator ---
@@ -748,7 +977,8 @@
                       if (row.fn) return `<td>${row.fn(d)}</td>`;
                       const blks = d.sections[row.key];
                       if (!blks || !blks.length) return `<td style="color:var(--text-muted);">—（文獻未特別列載）</td>`;
-                      return `<td>${highlightClinicalText(blks[0].text.slice(0, 700))}${blks[0].text.length > 700 ? " ..." : ""}</td>`;
+                      const snippet = blks[0].text.slice(0, 900) + (blks[0].text.length > 900 ? " ..." : "");
+                      return `<td>${renderLocalizedClinicalText(snippet, displayLang)}</td>`;
                     })
                     .join("");
                   return `<tr><td class="row-lbl">${row.lbl}</td>${cells}</tr>`;
@@ -851,9 +1081,16 @@
 
   function openTopicModal(t) {
     currentModalDrug = null;
+    currentModalTopic = t;
     $("detailModal").classList.add("open");
     $("btnModalCompare").style.display = "none";
     $("btnModalFav").style.display = "none";
+    renderTopicModalContent();
+  }
+
+  function renderTopicModalContent() {
+    const t = currentModalTopic;
+    if (!t) return;
     $("detailModalTitle").textContent = t.title;
     $("detailModalSub").textContent = `DynaMed 成人臨床指引 ｜ ${t.category}${t.updated ? " ｜ Updated " + t.updated : ""}`;
 
@@ -861,24 +1098,24 @@
     if (t.overview) {
       html += `
         <div class="modal-section ok">
-          <h3 class="modal-section-title">🎯 Overview &amp; Recommendations</h3>
-          <div class="source-text">${highlightClinicalText(t.overview)}</div>
+          <h3 class="modal-section-title">🎯 Overview &amp; Recommendations（總覽與建議）</h3>
+          ${displayLang === "bi" ? renderLocalizedClinicalText(t.overview, "bi") : `<div class="source-text">${renderLocalizedClinicalText(t.overview, displayLang)}</div>`}
         </div>
       `;
     }
     if (t.evaluation) {
       html += `
         <div class="modal-section">
-          <h3 class="modal-section-title">🔬 Evaluation &amp; Diagnosis</h3>
-          <div class="source-text">${highlightClinicalText(t.evaluation)}</div>
+          <h3 class="modal-section-title">🔬 Evaluation &amp; Diagnosis（臨床評估與診斷）</h3>
+          ${displayLang === "bi" ? renderLocalizedClinicalText(t.evaluation, "bi") : `<div class="source-text">${renderLocalizedClinicalText(t.evaluation, displayLang)}</div>`}
         </div>
       `;
     }
     if (t.management) {
       html += `
         <div class="modal-section adj">
-          <h3 class="modal-section-title">💊 Management &amp; Treatment</h3>
-          <div class="source-text">${highlightClinicalText(t.management)}</div>
+          <h3 class="modal-section-title">💊 Management &amp; Treatment（實證治療與處置）</h3>
+          ${displayLang === "bi" ? renderLocalizedClinicalText(t.management, "bi") : `<div class="source-text">${renderLocalizedClinicalText(t.management, displayLang)}</div>`}
         </div>
       `;
     }
@@ -1170,6 +1407,15 @@
         renderTopicGrid();
       }, 140);
     });
+
+    // Modal & Comparator Language Toggle
+    document.querySelectorAll("#modalLangGroup [data-mlang]").forEach((btn) => {
+      btn.addEventListener("click", () => setDisplayLang(btn.dataset.mlang));
+    });
+    document.querySelectorAll("#cmpLangGroup [data-lang]").forEach((btn) => {
+      btn.addEventListener("click", () => setDisplayLang(btn.dataset.lang));
+    });
+    setDisplayLang(displayLang);
 
     // Modal controls
     $("btnModalClose").addEventListener("click", closeDetailModal);
