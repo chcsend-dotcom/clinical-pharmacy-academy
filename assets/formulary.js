@@ -48,7 +48,7 @@
     if (Array.isArray(f)) favorites = new Set(f);
     const c = JSON.parse(localStorage.getItem("cpa_adult_cmp") || "[]");
     if (Array.isArray(c)) compareList = c.slice(0, 3);
-    const zc = JSON.parse(localStorage.getItem("cpa_zh_cache_v4") || "{}");
+    const zc = JSON.parse(localStorage.getItem("cpa_zh_cache_v5") || "{}");
     if (zc && typeof zc === "object") zhCache = zc;
   } catch (_) {}
 
@@ -133,7 +133,7 @@
         // Evict oldest 600 entries to stay well within localStorage quota
         for (let i = 0; i < 600; i++) delete zhCache[keys[i]];
       }
-      localStorage.setItem("cpa_zh_cache_v4", JSON.stringify(zhCache));
+      localStorage.setItem("cpa_zh_cache_v5", JSON.stringify(zhCache));
     } catch (_) {}
   }
 
@@ -362,6 +362,36 @@
     return toTraditionalZh(out);
   }
 
+  function splitIntoTranslatableChunks(text, maxChunk = 1150) {
+    const t = String(text || "").trim();
+    if (t.length <= maxChunk) return [t];
+    const chunks = [];
+    let pos = 0;
+    while (pos < t.length) {
+      if (t.length - pos <= maxChunk) {
+        chunks.push(t.slice(pos).trim());
+        break;
+      }
+      const sub = t.slice(pos, pos + maxChunk);
+      const ms = [...sub.matchAll(/[.。!?;；\n](?:\s|$)/g)];
+      let cut = ms.length && ms[ms.length - 1].index > maxChunk * 0.35 ? ms[ms.length - 1].index + 1 : sub.lastIndexOf(" ");
+      if (cut <= 0) cut = maxChunk;
+      chunks.push(t.slice(pos, pos + cut).trim());
+      pos += cut;
+    }
+    return chunks.filter(Boolean);
+  }
+
+  async function translateSingleChunk(text, extraDrugNames = []) {
+    const { masked, tokens } = protectClinicalTokens(text, extraDrugNames);
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=${encodeURIComponent(masked)}`;
+    const res = await fetch(url);
+    if (!res.ok) return "";
+    const json = await res.json();
+    const fullZh = (json[0] || []).map((seg) => seg[0] || "").join("");
+    return restoreClinicalTokens(fullZh, tokens);
+  }
+
   async function translateBatchToZh(strings, extraDrugNames = []) {
     const todo = [];
     const seen = new Set();
@@ -374,34 +404,48 @@
     }
     if (!todo.length) return false;
 
+    // Separate long strings (>1150 chars, e.g. Clinical Topics Management) to translate ALL chunks without truncation!
+    const longItems = todo.filter((x) => x.raw.length > 1150);
+    const shortItems = todo.filter((x) => x.raw.length <= 1150);
+
+    let updated = false;
+
+    // 1. Translate long items chunk-by-chunk (100% full translation, ZERO truncation!)
+    await Promise.all(
+      longItems.slice(0, 8).map(async (item) => {
+        try {
+          const chunks = splitIntoTranslatableChunks(item.raw, 1150);
+          const zhParts = await Promise.all(chunks.map((c) => translateSingleChunk(c, extraDrugNames)));
+          const full = zhParts.filter(Boolean).join("\n").trim();
+          if (full) {
+            zhCache[item.key] = full;
+            updated = true;
+          }
+        } catch (_) {}
+      })
+    );
+
+    // 2. Batch short items for speed
     const SEP = "\n@@@\n";
     let chunk = [];
     let chunkLen = 0;
     const batches = [];
-    for (const item of todo) {
-      const capped = trimCompleteSentence(item.raw, 1300);
-      if (chunkLen + capped.length > 1500 && chunk.length) {
+    for (const item of shortItems) {
+      if (chunkLen + item.raw.length > 1400 && chunk.length) {
         batches.push(chunk);
         chunk = [];
         chunkLen = 0;
       }
-      chunk.push({ ...item, text: capped });
-      chunkLen += capped.length + SEP.length;
+      chunk.push({ ...item, text: item.raw });
+      chunkLen += item.raw.length + SEP.length;
     }
     if (chunk.length) batches.push(chunk);
 
-    let updated = false;
     await Promise.all(
-      batches.slice(0, 10).map(async (b) => {
+      batches.slice(0, 12).map(async (b) => {
         try {
           const joined = b.map((x) => x.text).join(SEP);
-          const { masked, tokens } = protectClinicalTokens(joined, extraDrugNames);
-          const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=${encodeURIComponent(masked)}`;
-          const res = await fetch(url);
-          if (!res.ok) return;
-          const json = await res.json();
-          const fullZh = (json[0] || []).map((seg) => seg[0] || "").join("");
-          const restored = restoreClinicalTokens(fullZh, tokens);
+          const restored = await translateSingleChunk(joined, extraDrugNames);
           const parts = restored.split(/\s*@@@\s*/);
           if (parts.length === b.length) {
             for (let i = 0; i < b.length; i++) {
@@ -410,11 +454,7 @@
             updated = true;
           } else {
             for (const item of b) {
-              const { masked: m1, tokens: t1 } = protectClinicalTokens(item.text, extraDrugNames);
-              const r1 = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=${encodeURIComponent(m1)}`);
-              if (!r1.ok) continue;
-              const j1 = await r1.json();
-              const z1 = restoreClinicalTokens((j1[0] || []).map((seg) => seg[0] || "").join(""), t1);
+              const z1 = await translateSingleChunk(item.text, extraDrugNames);
               if (z1.trim()) {
                 zhCache[item.key] = z1.trim();
                 updated = true;
@@ -474,20 +514,45 @@
     return h;
   }
 
-  function renderRichBulletCards(rawText, lang = displayLang) {
-    if (lang === "bi") return renderLocalizedBlock(rawText, "bi");
-    let text = lang === "en" ? String(rawText || "") : getLocalizedRaw(rawText, "zh");
-    // Break inline bullet markers and repeated condition sub-headings onto clean separate lines
+  function splitClinicalPoints(rawText) {
+    let text = String(rawText || "");
     text = text
-      .replace(/\s*[●⚬•]\s*/g, "\n")
+      .replace(/\s*[●⚬◦•▪▸]\s*/g, "\n")
       .replace(/(?<=[^\n])(?=(?:成人腎功能不全|成人透析|肝功能不全|血液透析|混合血液透析|高齡成人|透析|腎功能不全|連續性腎臟替代|延長間歇性|腹膜透析)\s*[（(:：])/g, "\n")
       .replace(/^[。；;.,:\s]+/, "");
-    const items = text
+    return text
       .split(/\n+/)
-      .map((s) => s.replace(/^[●⚬•\-。；;]\s*/, "").replace(/[;；]\s*$/, "。").trim())
+      .map((s) => s.replace(/^[●⚬◦•▪▸\-。；;]\s*/, "").replace(/[;；]\s*$/, "。").trim())
       .filter((s) => s.length >= 6);
+  }
+
+  function renderRichBulletCards(rawText, lang = displayLang) {
+    if (lang === "bi") {
+      const zhItems = splitClinicalPoints(getLocalizedRaw(rawText, "zh"));
+      const enItems = splitClinicalPoints(rawText);
+      const zhHtml = zhItems.length
+        ? `<ul class="bullet-list">${zhItems.map((it, i) => `<li><span class="tag-pill">${i + 1}</span>${highlightClinicalText(it)}</li>`).join("")}</ul>`
+        : highlightClinicalText(getLocalizedRaw(rawText, "zh"));
+      const enHtml = enItems.length
+        ? `<ul class="bullet-list">${enItems.map((it, i) => `<li><span class="tag-pill">${i + 1}</span>${highlightClinicalText(it)}</li>`).join("")}</ul>`
+        : highlightClinicalText(rawText);
+      return `
+        <div class="bilingual-grid">
+          <div class="bilingual-col">
+            <div class="bilingual-col-lbl">🇹🇼 繁體中文對照（共 ${zhItems.length || 1} 項重點）</div>
+            ${zhHtml}
+          </div>
+          <div class="bilingual-col">
+            <div class="bilingual-col-lbl">🇺🇸 English 原文（共 ${enItems.length || 1} 項重點）</div>
+            ${enHtml}
+          </div>
+        </div>
+      `;
+    }
+    const text = lang === "en" ? String(rawText || "") : getLocalizedRaw(rawText, "zh");
+    const items = splitClinicalPoints(text);
     if (!items.length) return `<div class="source-text">${renderLocalizedBlock(rawText, lang)}</div>`;
-    return `<ul class="bullet-list">${items.map((it) => `<li>${highlightClinicalText(it)}</li>`).join("")}</ul>`;
+    return `<ul class="bullet-list">${items.map((it, i) => `<li><span class="tag-pill">${i + 1}</span>${highlightClinicalText(it)}</li>`).join("")}</ul>`;
   }
 
   function renderLocalizedBlock(raw, lang = displayLang) {

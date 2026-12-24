@@ -1072,6 +1072,21 @@ table.modal-table tr.matched-patient-row td {
   font-weight: 800;
   color: var(--primary-dark);
 }
+.tag-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 0 6px;
+  border-radius: 6px;
+  margin-right: 7px;
+  background: var(--primary-light);
+  color: var(--primary-dark);
+  vertical-align: 1px;
+}
 
 /* Comparator & Calculator Tables */
 .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
