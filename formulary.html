@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>專業成人臨床藥典與實證指引總站｜臨床藥師手把手培訓學院</title>
+  <link rel="stylesheet" href="assets/formulary.css" />
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">Rx</div>
+        <div>
+          <h1>專業成人臨床藥典與實證決策總站</h1>
+          <small id="corpusSubtitle">嚴格依據 DynaMed・UpToDate・Micromedex 成人實證文獻建置（完全排除小兒）</small>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <input id="globalSearch" class="search-input" type="text" placeholder="🔍 全站秒搜：英文成分名 / 商品名 / ATC 碼 (C09AA, J01DD) / 藥理分類 / 成人臨床指引..." autocomplete="off" />
+        <button id="searchClear" class="search-clear" title="清除">✕</button>
+        <div id="searchDropdown" class="search-results-dropdown"></div>
+      </div>
+
+      <div class="header-actions">
+        <a href="index.html" class="btn-top" title="返回 52 科臨床藥師培訓學院">🎓 52科培訓學院</a>
+        <button id="btnFavToggle" class="btn-top" title="檢視已收藏的常用藥籤">⭐ 常用藥籤 <span class="ver-pill" id="favCountPill">0</span></button>
+        <button id="btnTheme" class="btn-top" title="切換明亮／深色版面">🌙 深色模式</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Live Adult Patient Parameter Bar -->
+  <section class="patient-bar">
+    <div class="patient-bar-inner">
+      <div class="param-group">
+        <label for="ptAge">👤 年齡</label>
+        <input id="ptAge" class="param-input" type="number" min="18" max="115" value="65" />
+      </div>
+      <div class="param-group">
+        <label for="ptSex">性別</label>
+        <select id="ptSex" class="param-select">
+          <option value="M" selected>男 (M)</option>
+          <option value="F">女 (F)</option>
+        </select>
+      </div>
+      <div class="param-group">
+        <label for="ptWeight">體重(kg)</label>
+        <input id="ptWeight" class="param-input" type="number" min="30" max="250" step="1" value="70" />
+      </div>
+      <div class="param-group">
+        <label for="ptHeight">身高(cm)</label>
+        <input id="ptHeight" class="param-input" type="number" min="120" max="220" step="1" value="170" />
+      </div>
+      <div class="param-group">
+        <label for="ptScr">SCr</label>
+        <input id="ptScr" class="param-input" type="number" min="0.2" max="18" step="0.1" value="1.0" />
+      </div>
+      <div class="param-group">
+        <label for="ptLiver">肝功能</label>
+        <select id="ptLiver" class="param-select">
+          <option value="normal" selected>正常</option>
+          <option value="A">Child-Pugh A</option>
+          <option value="B">Child-Pugh B</option>
+          <option value="C">Child-Pugh C</option>
+        </select>
+      </div>
+      <div class="param-group">
+        <label for="ptDialysis">透析</label>
+        <select id="ptDialysis" class="param-select">
+          <option value="none" selected>無</option>
+          <option value="HD">HD (血透)</option>
+          <option value="PD">PD (腹透)</option>
+          <option value="CRRT">CRRT</option>
+        </select>
+      </div>
+      <div class="param-group">
+        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+          <input id="ptPreg" type="checkbox" style="width:15px;height:15px;accent-color:var(--violet);" />
+          🤱 孕哺
+        </label>
+      </div>
+
+      <div class="derived-metrics" id="derivedMetrics"></div>
+      <div class="age-alerts" id="adultAlerts"></div>
+    </div>
+  </section>
+
+  <!-- Navigation Tabs -->
+  <nav class="nav-tabs" id="navTabs">
+    <button class="nav-tab active" data-tab="formulary">📖 專業成人藥典＋ATC反查 <span class="tab-badge" id="badgeDrugs">載入中...</span></button>
+    <button class="nav-tab" data-tab="compare">⚖️ 成人藥品並排比較器 <span class="tab-badge" id="badgeCompare">0 / 3</span></button>
+    <button class="nav-tab" data-tab="topics">📚 成人臨床指引實證庫 <span class="tab-badge" id="badgeTopics">載入中...</span></button>
+    <button class="nav-tab" data-tab="calc">🧮 成人臨床劑量計算機</button>
+  </nav>
+
+  <!-- Main Workspace -->
+  <main class="main-container">
+    <!-- TAB 1: ADULT FORMULARY -->
+    <section id="tab-formulary" class="tab-panel active">
+      <div class="atc-banner" id="atcBanner">
+        <div>
+          <strong>🧬 WHO ATC 同類相似藥物反查中：</strong>
+          <span id="atcBannerText"></span>
+        </div>
+        <button class="filter-btn active" id="btnClearAtc">✕ 清除 ATC 篩選，顯示全部成人藥典</button>
+      </div>
+
+      <!-- WHO ATC Level-1 Organ System Filter -->
+      <div class="filter-bar" id="atc1Bar"></div>
+
+      <!-- Clinical Safety & Feature Filter Chips -->
+      <div class="filter-bar" id="flagFilterBar">
+        <span style="font-size:12px;font-weight:700;color:var(--text-muted);margin-right:4px;">臨床快篩：</span>
+        <button class="filter-btn flag-danger" data-flag="bbw">🚨 黑框警訊 (Boxed Warning)</button>
+        <button class="filter-btn flag-warn" data-flag="renal">🧪 需腎臟調藥</button>
+        <button class="filter-btn flag-warn" data-flag="hepatic">🫀 需肝臟調藥</button>
+        <button class="filter-btn flag-violet" data-flag="preg">🤱 孕哺安全資料</button>
+        <button class="filter-btn flag-ok" data-flag="tdm">⚡ 具 TDM / 治療監測</button>
+        <button class="filter-btn" data-flag="iv">💉 針劑 (IV / Injection)</button>
+        <button class="filter-btn" data-flag="multi">📚 多源交叉驗證 (≥2實證源)</button>
+        <button class="filter-btn" data-flag="fav">⭐ 僅看常用藥籤</button>
+      </div>
+
+      <div class="panel-toolbar">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:1;">
+          <input id="drugLocalFilter" class="search-input" style="max-width:420px;" placeholder="篩選成人藥典（英文成分、商品名、ATC 碼、適應症關鍵字）..." />
+          <select id="routeFilter" class="param-select" title="依給藥途徑篩選">
+            <option value="">全部途徑</option>
+            <option value="Oral">Oral (口服)</option>
+            <option value="Intravenous">Intravenous (靜脈)</option>
+            <option value="Intramuscular">Intramuscular (肌肉)</option>
+            <option value="Subcutaneous">Subcutaneous (皮下)</option>
+            <option value="Topical">Topical (外用)</option>
+            <option value="Ophthalmic">Ophthalmic (眼科)</option>
+            <option value="Inhalation">Inhalation (吸入)</option>
+            <option value="Intranasal">Intranasal (鼻噴)</option>
+          </select>
+          <span id="drugCountLabel" style="font-size:12.5px;color:var(--text-muted);font-weight:700;"></span>
+        </div>
+        <div class="seg-group" id="drugSortGroup" title="切換藥典排列方式">
+          <button class="seg-btn active" data-sort="name">🔤 成分名 (A–Z)</button>
+          <button class="seg-btn" data-sort="atc">🧬 ATC Code</button>
+          <button class="seg-btn" data-sort="sources">📚 實證源數</button>
+        </div>
+      </div>
+
+      <div class="grid-2" id="drugListGrid">
+        <div class="card" style="grid-column:1/-1;text-align:center;padding:36px;color:var(--text-muted);">
+          ⏳ 正在載入成人臨床藥典索引（DynaMed・UpToDate・Micromedex）...
+        </div>
+      </div>
+
+      <div class="pagination-bar" id="drugPagination"></div>
+    </section>
+
+    <!-- TAB 2: 3-DRUG SIDE-BY-SIDE COMPARATOR -->
+    <section id="tab-compare" class="tab-panel">
+      <div class="panel-toolbar">
+        <div>
+          <h2 style="margin:0;font-size:16px;color:var(--primary-dark);">⚖️ 成人藥品並排比較器（最多 3 藥同框對照）</h2>
+          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">所有比較欄位 100% 擷取自本機 DynaMed / UpToDate / Micromedex 成人實證文獻；點擊藥典卡片上的「⚖️ 比較」即可加入。</div>
+        </div>
+        <button id="btnClearCompare" class="btn-outline">🗑️ 清空比較清單</button>
+      </div>
+      <div id="compareContent"></div>
+    </section>
+
+    <!-- TAB 3: ADULT CLINICAL TOPICS LIBRARY -->
+    <section id="tab-topics" class="tab-panel">
+      <div class="panel-toolbar">
+        <div>
+          <h2 style="margin:0;font-size:16px;color:var(--primary-dark);">📚 DynaMed 成人臨床指引實證庫（已排除小兒專題）</h2>
+          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">收錄 DynaMed 成人檢驗判讀、各專科疾病指引之 Overview、Evaluation 與 Management 實證摘要，與 52 科培訓學院無縫對照。</div>
+        </div>
+      </div>
+      <div class="filter-bar" id="topicCatBar"></div>
+      <div class="panel-toolbar">
+        <input id="topicLocalFilter" class="search-input" style="max-width:440px;" placeholder="搜尋成人臨床指引（如 Sepsis, Heart Failure, Anemia, AKI, Stroke, Pneumonia...）..." />
+        <span id="topicCountLabel" style="font-size:12.5px;color:var(--text-muted);font-weight:700;"></span>
+      </div>
+      <div class="grid-2" id="topicListGrid"></div>
+      <div class="pagination-bar" id="topicPagination"></div>
+    </section>
+
+    <!-- TAB 4: ADULT CLINICAL CALCULATORS -->
+    <section id="tab-calc" class="tab-panel">
+      <div class="panel-toolbar">
+        <span style="font-size:13px;color:var(--text-muted);font-weight:600;">以下成人臨床藥學計算機即時連動上方病人參數列（年齡、性別、體重、身高、SCr）。</span>
+      </div>
+      <div class="grid-2" id="adultCalcGrid"></div>
+    </section>
+  </main>
+
+  <!-- Floating Compare Tray -->
+  <div id="compareTray" class="compare-tray">
+    <span id="compareTrayText">⚖️ 已選 0 藥比較</span>
+    <button id="btnOpenCompareTab" class="btn-top" style="padding:4px 10px;font-size:12px;">立即對照 →</button>
+  </div>
+
+  <!-- Floating Detail Modal -->
+  <div id="detailModal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="detailModalTitle" class="modal-title">藥品名稱</h2>
+          <div id="detailModalSub" class="modal-sub"></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="btnModalCompare" class="btn-top" style="padding:5px 11px;font-size:12px;display:none;">⚖️ 加入比較</button>
+          <button id="btnModalFav" class="btn-top" style="padding:5px 11px;font-size:12px;display:none;">⭐ 收藏</button>
+          <button id="btnModalClose" class="modal-close" title="關閉 (Esc)">✕ 關閉</button>
+        </div>
+      </div>
+      <div id="detailModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="assets/formulary.js"></script>
+</body>
+</html>

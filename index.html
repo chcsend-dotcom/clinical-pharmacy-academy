@@ -19,6 +19,8 @@
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <a href="formulary.html" class="px-3 py-1 rounded-lg bg-[var(--primary)] text-white font-bold hover:opacity-90 transition no-underline">📖 專業成人藥典 (3,119)</a>
+        <a href="formulary.html?tab=topics" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] font-medium no-underline text-[var(--foreground)]">📚 成人指引庫 (413)</a>
         <span id="overall-progress-badge" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono">總進度：0 / 52 科</span>
         <button type="button" onclick="openVersionModal()" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] font-medium">📋 歷次版本</button>
         <button type="button" onclick="openAnalyticsModal()" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] font-medium">📊 點擊統計 <span id="hdr-click-badge" class="font-mono text-[var(--primary)] font-bold"></span></button>
@@ -66,6 +68,25 @@
           <button type="button" data-cat="id" class="pill-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium cursor-pointer">感染症 (8)</button>
           <button type="button" data-cat="neuro" class="pill-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium cursor-pointer">重症・神經・精神 (9)</button>
           <button type="button" data-cat="gi_spec" class="pill-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs font-medium cursor-pointer">腸胃・腫瘤・特殊・實證 (11)</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="rounded-xl p-5 sm:p-6 text-white shadow-sm" style="background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-1.5 max-w-2xl">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-xs font-mono font-bold">
+            NEW · 嚴格依據 6,043 份 DynaMed・UpToDate・Micromedex 成人實證文獻（完全排除小兒）
+          </div>
+          <h2 class="text-lg sm:text-xl font-bold tracking-tight">📖 專業成人臨床藥典 ＋ WHO ATC 2026 反查 ＋ 413 篇成人臨床指引庫</h2>
+          <p class="text-xs sm:text-sm text-white/90 leading-relaxed">
+            收錄 <strong>3,119 種成人藥物專論</strong>，配備即時成人病人參數列（Cockcroft-Gault CrCl / CKD-EPI eGFR / IBW / AdjBW / Child-Pugh / 透析 / 孕哺連動高亮）、<strong>3 藥並排比較器</strong>、黑框警訊／腎肝調藥／TDM 臨床快篩、WHO ATC 同類反查與常用藥籤。
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2 shrink-0">
+          <a href="formulary.html" class="px-4 py-2.5 rounded-lg bg-white text-[#1d4ed8] font-bold text-xs sm:text-sm hover:bg-blue-50 transition no-underline shadow">📖 開啟專業成人藥典 →</a>
+          <a href="formulary.html?tab=compare" class="px-3.5 py-2.5 rounded-lg bg-white/15 border border-white/30 text-white font-bold text-xs sm:text-sm hover:bg-white/25 transition no-underline">⚖️ 3藥並排比較器</a>
+          <a href="formulary.html?tab=topics" class="px-3.5 py-2.5 rounded-lg bg-white/15 border border-white/30 text-white font-bold text-xs sm:text-sm hover:bg-white/25 transition no-underline">📚 413 篇成人指引庫</a>
         </div>
       </div>
     </section>
@@ -196,6 +217,17 @@
 
     // ==================== VERSION CHANGELOG (YYYY/MM/DD/HH/MM) ====================
     const versionHistory = [
+      {
+        ver: '2026/12/24/22/25',
+        tag: '📖 全新上線：專業成人臨床藥典 (3,119 藥) ＋ 413 篇成人臨床指引庫',
+        title: '嚴格依據 6,043 份 DynaMed・UpToDate・Micromedex 成人實證文獻打造專業成人藥典（全面排除小兒）',
+        items: [
+          '全新獨立成人藥典模組（formulary.html）：參照專業小兒藥典之高閱讀性深藍醫療配色與卡片／浮動專論排版，並針對成人臨床藥學需求大幅升級功能，所有藥物內容 100% 擷取自本機 DynaMed、UpToDate（PDF/DOCX）與 Micromedex 成人文獻，嚴格排除小兒資料夾與所有 Pediatric 檔案及章節。',
+          '收錄 3,119 種成人藥物專論（涵蓋 WHO ATC 2026 14 大器官系統與 WHO DDD）：支援成分名／商品名／ATC 碼秒搜、ATC Level-4 同類藥物反查、黑框警訊／腎調藥／肝調藥／孕哺／TDM／針劑／多源驗證快速篩選，以及常用藥籤收藏。',
+          '即時成人病人參數列連動：輸入年齡、性別、體重、身高、SCr、Child-Pugh、透析模式與孕哺狀態，即時計算 Cockcroft-Gault CrCl、CKD-EPI 2021 eGFR、IBW、AdjBW、BMI、BSA，並於開啟任一藥典專論時自動高亮對應之腎臟／肝臟／孕哺調藥章節。',
+          '新增「成人藥品並排比較器（最多 3 藥同框對照）」與「413 篇 DynaMed 成人臨床指引實證庫（Overview / Evaluation / Management）」，並內建成人腎功能、Vancomycin/Aminoglycoside 體重估算、類固醇等效與校正血鈣／Phenytoin 計算機。'
+        ]
+      },
       {
         ver: '2026/12/23/01/52',
         tag: '🚨 2026/12 ACC MI 聲明 ＆ IDSA 2026–27 疫苗更新',
