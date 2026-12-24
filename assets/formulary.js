@@ -48,7 +48,7 @@
     if (Array.isArray(f)) favorites = new Set(f);
     const c = JSON.parse(localStorage.getItem("cpa_adult_cmp") || "[]");
     if (Array.isArray(c)) compareList = c.slice(0, 3);
-    const zc = JSON.parse(localStorage.getItem("cpa_zh_cache_v6") || "{}");
+    const zc = JSON.parse(localStorage.getItem("cpa_zh_cache_v7") || "{}");
     if (zc && typeof zc === "object") zhCache = zc;
   } catch (_) {}
 
@@ -133,7 +133,7 @@
         // Evict oldest 600 entries to stay well within localStorage quota
         for (let i = 0; i < 600; i++) delete zhCache[keys[i]];
       }
-      localStorage.setItem("cpa_zh_cache_v6", JSON.stringify(zhCache));
+      localStorage.setItem("cpa_zh_cache_v7", JSON.stringify(zhCache));
     } catch (_) {}
   }
 
@@ -311,6 +311,24 @@
     "CYP3A4", "CYP2D6", "CYP2C9", "CYP2C19", "CYP1A2", "P-gp", "ACE Inhibitors", "ARBs", "SSRIs", "SNRIs", "MAOIs", "PPIs", "NSAIDs",
   ];
   const COMMON_DRUGS_RX = new RegExp(`\\b(?:${COMMON_DRUGS_EN.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "gi");
+  // Dynamic set of ALL 3,142 adult drug names from index.json so ZERO drug names (like Isoniazid) ever get translated to Chinese!
+  let ALL_DRUG_WORDS = new Set(COMMON_DRUGS_EN.map((n) => n.toLowerCase()));
+  function buildAllDrugWordSet(indexList) {
+    ALL_DRUG_WORDS = new Set(COMMON_DRUGS_EN.map((n) => n.toLowerCase()));
+    for (const d of indexList) {
+      const nm = String(d.name || "").trim();
+      if (nm.length >= 4 && /^[A-Za-z][A-Za-z0-9\-]+$/.test(nm)) {
+        ALL_DRUG_WORDS.add(nm.toLowerCase());
+      }
+      // Also add individual ingredient words of combination drugs (>=5 chars)
+      for (const part of nm.split(/[\s,+/(]+/)) {
+        const clean = part.replace(/[^A-Za-z\-]/g, "");
+        if (clean.length >= 5 && !/^(?:tablet|capsule|oral|acid|sodium|chloride|sulfate|acetate|oxide|calcium|potassium|magnesium|solution|cream|ointment|injection|hydrochloride|combination|combinations|human|vaccine|factor|protein|complex|lipid|liposome)$/i.test(clean)) {
+          ALL_DRUG_WORDS.add(clean.toLowerCase());
+        }
+      }
+    }
+  }
 
   function trimCompleteSentence(text, maxLen) {
     const t = String(text || "").trim();
@@ -332,18 +350,30 @@
       return ` QZX${String(idx).padStart(2, "0")}Q `;
     };
     let masked = String(text)
+      .replace(/^\s*&\s*Lactation\s*/gi, "")
+      .replace(/\bDrug-Drug\s+Major\b/gi, "【重大藥物交互作用 Drug-Drug Major】")
+      .replace(/\bDrug-Drug\s+Moderate\b/gi, "【中度藥物交互作用 Drug-Drug Moderate】")
+      .replace(/\bDrug-Drug\s+Minor\b/gi, "【輕度藥物交互作用 Drug-Drug Minor】")
+      .replace(/\bDrug-Food\b/gi, "【藥物-食物交互作用 Drug-Food】")
+      .replace(/\bDrug-Ethanol\b/gi, "【藥物-酒精交互作用 Drug-Ethanol】")
+      .replace(/\bDrug-Lab\b/gi, "【藥物-檢驗干擾 Drug-Lab】")
       .replace(/\bm\s*\(\s*2\s*\)/gi, "m²")
       .replace(/(\b1\.73\s*|\b\/)m2\b/gi, "$1m²")
-      .replace(/\s*\(\s*Ref(?:erences?)?(?:\s*[\d,\s–-]+)?\s*\)/gi, "");
+      .replace(/\s*\(\s*Ref(?:erences?)?(?:\s*[\d,\s–-]+)?\s*\)/gi, "")
+      .replace(/(?<=[.。\)])\s+\d{1,3}(?:\s*,\s*\d{1,3})*(?=\s*(?:\n|$))/g, "");
 
-    // 1. Protect extra drug names (current monograph drug name etc.)
+    // 1. Protect extra drug names
     const cleanExtras = extraDrugNames.filter((n) => n && n.length >= 4);
     if (cleanExtras.length) {
       const rxExtra = new RegExp(`\\b(?:${cleanExtras.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "gi");
       masked = masked.replace(rxExtra, (m) => addTok(m));
     }
-    // 2. Protect common clinical drug names
+    // 2. Protect ALL 3,142 adult drug names from our formulary (e.g. Isoniazid, Rifampin, Articaine, etc.)
     masked = masked.replace(COMMON_DRUGS_RX, (m) => addTok(m));
+    masked = masked.replace(/\b[A-Za-z][A-Za-z\-]{4,}\b/g, (word) => {
+      if (ALL_DRUG_WORDS.has(word.toLowerCase())) return addTok(word);
+      return word;
+    });
     // 3. Protect dosing numbers, units, and clinical abbreviations
     masked = masked.replace(
       /(\b\d+(?:\.\d+)?(?:\s*(?:to|–|-)\s*\d+(?:\.\d+)?)?\s*(?:mg\/kg(?:\/(?:day|dose|hr|hour|min))?|mcg\/kg(?:\/(?:min|hr|hour|dose))?|mL\/kg(?:\/(?:hr|hour))?|units?\/kg|mEq\/kg|mg(?:\/(?:day|dose|mL|min|m²|m2))?|mcg(?:\/(?:day|dose|min|hr))?|g(?:\/(?:day|dose))?|mL\/min(?:\/1\.73\s*m²)?|mEq\/L|mmol\/L|ng\*hr\/mL|ng·hr\/mL|IU|%|units?)\b|\b1\.73\s*m²\b|\b(?:CrCl|eGFR|GFR|SCr|Child-Pugh|AUC\/MIC|AUC0-\d+|AUC|HbA1c|PTH|HD|PD|CAPD|CRRT|PIRRT|IV|IM|PO|SubQ|SUBQ|Q\d+(?:–|-)\d+H|Q\d+H|BID|TID|QID|PRN|INR|aPTT|PT|CBC|ANC|anti-Xa|QTc|NSAIDs?|DOACs?|ACEi|ARB)\b)/g,
@@ -359,6 +389,9 @@
     });
     // Strip any leftover Chinese "(參考文獻)" or citation lists
     out = out.replace(/\s*[（(]\s*參考文獻[^）)]*[）)]/g, "");
+    out = out.replace(/(?<=[.。\)）])\s+\d{1,3}(?:\s*,\s*\d{1,3})*(?=\s*(?:\n|$))/g, "");
+    out = out.replace(/毒品-毒品專業/g, "【重大藥物交互作用 Drug-Drug Major】");
+    out = out.replace(/毒品-毒品中度/g, "【中度藥物交互作用 Drug-Drug Moderate】");
     out = out.replace(/\bm\s*\(\s*2\s*\)/gi, "m²");
     out = out.replace(/\s{2,}/g, " ").replace(/\s+([，。；：、）)])/g, "$1").trim();
     return toTraditionalZh(out);
@@ -749,6 +782,7 @@
       DRUG_INDEX = await idxRes.json();
       META = await metaRes.json();
       TOPICS = await topRes.json();
+      buildAllDrugWordSet(DRUG_INDEX);
 
       $("badgeDrugs").textContent = DRUG_INDEX.length.toLocaleString();
       $("badgeTopics").textContent = TOPICS.length.toLocaleString();
@@ -1299,7 +1333,7 @@
       </div>
     `;
 
-    // 1. Structured Adult Dosing Table (Pediatric Hub Style!)
+    // 1. Structured Adult Dosing Table (Keep disease/indication names in crisp English as requested!)
     if ((modalSectionFilter === "all" || modalSectionFilter === "dosing") && d.dosing_table && d.dosing_table.length) {
       html += `
         <div class="modal-section eval">
@@ -1308,7 +1342,7 @@
             <table class="modal-table">
               <thead>
                 <tr>
-                  <th>${isZh ? "適應症／臨床情境" : "Indication"}</th>
+                  <th>${isZh ? "適應症／臨床情境 (Indication)" : "Indication"}</th>
                   <th>${isZh ? "途徑" : "Route"}</th>
                   <th>${isZh ? "實證建議劑量、頻次與上限" : "Recommended Dose, Frequency & Max"}</th>
                 </tr>
@@ -1318,7 +1352,7 @@
                   .map(
                     (r) => `
                   <tr>
-                    <td class="col-ind">${escapeHtml(getLocalizedRaw(r.ind, displayLang === "en" ? "en" : "zh"))}</td>
+                    <td class="col-ind">${escapeHtml(r.ind)}</td>
                     <td class="col-route"><span class="badge badge-info">${escapeHtml(r.route)}</span></td>
                     <td>${renderLocalizedBlock(r.dose, displayLang)}</td>
                   </tr>
@@ -1380,9 +1414,10 @@
       `;
     }
 
-    // 4. Extra Clinical Sections (Formatted cleanly into individual bullet cards — NEVER walls of text!)
+    // 4. Extra Clinical Sections (Keep Indications disease names in crisp English!)
     for (const sd of availExtra) {
       if (modalSectionFilter !== "all" && modalSectionFilter !== sd.key) continue;
+      const sectionLang = sd.key === "indications" && displayLang === "zh" ? "en" : displayLang;
       html += `
         <div class="modal-section ${sd.cls}">
           <h3 class="modal-section-title">${sd.icon} ${sd.title}</h3>
@@ -1391,7 +1426,7 @@
               (blk) => `
             <div style="margin-bottom:10px;">
               <div style="margin-bottom:6px;">${sourceBadgeHtml(blk.source)}</div>
-              ${renderRichBulletCards(blk.text, displayLang)}
+              ${renderRichBulletCards(blk.text, sectionLang)}
             </div>
           `
             )
