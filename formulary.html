@@ -91,6 +91,7 @@
   <!-- Navigation Tabs -->
   <nav class="nav-tabs" id="navTabs">
     <button class="nav-tab active" data-tab="formulary">📖 專業成人藥典＋ATC反查 <span class="tab-badge" id="badgeDrugs">載入中...</span></button>
+    <button class="nav-tab" data-tab="rxcheck">🩺 處方審核與檢驗判讀 <span class="tab-badge" style="background:#059669;color:#fff;">NEW</span></button>
     <button class="nav-tab" data-tab="compare">⚖️ 成人藥品並排比較器 <span class="tab-badge" id="badgeCompare">0 / 3</span></button>
     <button class="nav-tab" data-tab="topics">📚 成人臨床指引實證庫 <span class="tab-badge" id="badgeTopics">載入中...</span></button>
     <button class="nav-tab" data-tab="calc">🧮 成人臨床劑量計算機</button>
@@ -105,7 +106,11 @@
           <strong>🧬 WHO ATC 同類相似藥物反查中：</strong>
           <span id="atcBannerText"></span>
         </div>
-        <button class="filter-btn active" id="btnClearAtc">✕ 清除 ATC 篩選，顯示全部成人藥典</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button class="filter-btn" id="btnAtcExpand3" title="擴大至 ATC 第3碼藥理大類">🔎 擴大至 ATC 3碼大類</button>
+          <button class="filter-btn" id="btnAtcCompareTop3" title="將目前同類前3藥加入並排比較">⚖️ 一鍵比較前 3 藥</button>
+          <button class="filter-btn active" id="btnClearAtc">✕ 清除 ATC 篩選</button>
+        </div>
       </div>
 
       <!-- WHO ATC Level-1 Organ System Filter -->
@@ -154,6 +159,47 @@
       </div>
 
       <div class="pagination-bar" id="drugPagination"></div>
+    </section>
+
+    <!-- TAB 1.5: RX & LAB CLINICAL REVIEWER -->
+    <section id="tab-rxcheck" class="tab-panel">
+      <div class="panel-toolbar" style="margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0;font-size:16.5px;color:var(--primary-dark);">🩺 成人處方適當性與檢驗數值智慧判讀工作台（支援自由輸入 ＋ TXT / Word / PDF 上傳）</h2>
+          <div style="font-size:12.5px;color:var(--text-muted);margin-top:3px;">
+            🔒 <b>純瀏覽器端本機解析（病人資料絕不上傳伺服器）</b>：自動辨識病人年齡、體重、SCr、肝功能、電解質與用藥劑量／頻次／天數，並依據本庫 3,142 種成人藥物與 413 篇 DynaMed 成人指引產出實證評估與建議。
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="btnRxSample1" class="btn-outline">📋 載入範例 1（重症腎損＋抗凝）</button>
+          <button id="btnRxSample2" class="btn-outline">📋 載入範例 2（肝硬化＋多重用藥）</button>
+          <button id="btnRxClear" class="btn-outline">🗑️ 清空</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:16px;align-items:stretch;">
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:13px;font-weight:800;color:var(--primary-dark);">✍️ 1. 自由輸入病人用藥、頻次、天數與檢驗數據：</div>
+          <textarea id="rxFreeText" class="rx-textarea" placeholder="範例：&#10;72歲男性，體重 65 kg，身高 168 cm，SCr 2.6 mg/dL，AST 42 / ALT 38，K 5.8 mEq/L，Na 131，Albumin 2.7，Plt 95k&#10;目前用藥：&#10;1. Vancomycin 1000 mg IV Q12H x 5 days (Trough 24.5 mcg/mL)&#10;2. Apixaban 5 mg PO BID x 14 days&#10;3. Spironolactone 25 mg PO QD&#10;4. Metformin 850 mg PO BID"></textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button id="btnRunRxReview" class="filter-btn active" style="padding:8px 18px;font-size:13.5px;">⚡ 立即依據實證藥典判讀與提出建議</button>
+            <button id="btnSyncRxToBar" class="btn-outline">🔄 將解析之病人參數同步至上方參數列</button>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+          <div style="font-size:13px;font-weight:800;color:var(--primary-dark);">📎 2. 或上傳病人資料檔案（支援 TXT / Word .docx / PDF）：</div>
+          <div id="rxDropzone" class="rx-dropzone">
+            <div style="font-size:26px;margin-bottom:6px;">📂</div>
+            <div style="font-weight:800;font-size:14px;color:var(--primary-dark);">點擊選擇檔案，或將 .txt / .docx / .pdf 拖曳至此</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">解析完成後文字將自動填入左側編輯框，您可再微調後一鍵判讀。</div>
+            <input id="rxFileInput" type="file" accept=".txt,.csv,.md,.docx,.pdf" style="display:none;" />
+          </div>
+          <div id="rxFileStatus" style="font-size:12.5px;color:var(--text-muted);font-weight:600;">尚未上傳檔案</div>
+        </div>
+      </div>
+
+      <div id="rxReportWrap"></div>
     </section>
 
     <!-- TAB 2: 3-DRUG SIDE-BY-SIDE COMPARATOR -->
@@ -217,19 +263,40 @@
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
           <div class="modal-lang-group" id="modalLangGroup" title="切換中／英文對照版本">
-            <button class="modal-lang-btn active" data-mlang="zh">🇹🇼 中文對照</button>
-            <button class="modal-lang-btn" data-mlang="en">🇺🇸 英文原文</button>
-            <button class="modal-lang-btn" data-mlang="bi">🔀 中英雙語</button>
+            <button class="modal-lang-btn active" data-mlang="zh">繁體中文版</button>
+            <button class="modal-lang-btn" data-mlang="en">English 原文版</button>
+            <button class="modal-lang-btn" data-mlang="bi">中英雙語</button>
           </div>
-          <button id="btnModalCompare" class="btn-top" style="padding:5px 11px;font-size:12px;display:none;">⚖️ 加入比較</button>
-          <button id="btnModalFav" class="btn-top" style="padding:5px 11px;font-size:12px;display:none;">⭐ 收藏</button>
-          <button id="btnModalClose" class="modal-close" title="關閉 (Esc)">✕ 關閉</button>
+          <button id="btnModalCompare" class="modal-head-btn" style="display:none;">⚖️ 加入比較</button>
+          <button id="btnModalFav" class="modal-head-btn" style="display:none;">⭐ 收藏</button>
+          <button id="btnModalClose" class="modal-close" title="關閉 (Esc)">✕</button>
         </div>
       </div>
       <div id="detailModalBody" class="modal-body"></div>
     </div>
   </div>
 
+  <!-- Verbatim Original PDF Evidence Viewer Modal -->
+  <div id="rawPdfModal" class="modal-overlay" role="dialog" aria-modal="true" style="z-index:600;">
+    <div class="modal-dialog" style="max-width:900px;">
+      <div class="modal-header">
+        <div>
+          <h2 id="rawPdfTitle" class="modal-title">原檔 PDF 實證全文核對</h2>
+          <div id="rawPdfSub" class="modal-sub"></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="btnCopyPdfPath" class="modal-head-btn">📋 複製本機原檔路徑</button>
+          <button id="btnRawPdfClose" class="modal-close" title="關閉">✕</button>
+        </div>
+      </div>
+      <div id="rawPdfBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Optional lightweight client-side DOCX (JSZip) & PDF (pdf.js) parsers for Rx Reviewer -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js" defer></script>
   <script src="assets/formulary.js"></script>
+  <script src="assets/rx_reviewer.js"></script>
 </body>
 </html>
