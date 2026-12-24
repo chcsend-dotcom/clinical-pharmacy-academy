@@ -219,6 +219,17 @@
     // ==================== VERSION CHANGELOG (YYYY/MM/DD/HH/MM) ====================
     const versionHistory = [
       {
+        ver: '2026/12/25/00/56',
+        tag: '🧹 全庫語意與緊湊排版精修（移除冗餘標號、清除交互作用軟體提示、修正孤立劑量列）',
+        title: '全面清理語意斷裂、合併折行句子、精簡列高 35% 並擴充英文藥理類名保護',
+        items: [
+          '徹底移除 UpToDate 交互作用頁首軟體提示（如「啟動藥物交互作用計劃」、「Note: Interacting drugs may not be individually listed...」）與不良反應產品標籤免責聲明。',
+          '升級語意折行合併：自動縫合跨行交互作用（如 Beta-Blockers (Nonselective)）與跨行劑量備註（徹底消除如 Acamprosate 單獨一行「支持。」的孤立劑量列）。',
+          '移除條列卡片冗餘編號（1, 2, 3...）並縮減列高與間距約 35%，版面更緊湊俐落；中英雙語全面維持左右兩欄對照。',
+          '擴充英文藥名／藥理類名保護（含 Alpha-Lipoic Acid、Beta-Blockers、Articaine、CYP 酵素等），同步升級至 cpa_zh_cache_v6。'
+        ]
+      },
+      {
         ver: '2026/12/25/00/42',
         tag: '📖 完整長文分段翻譯（100% 中英對等）＋ 雙語編號條列卡片排版',
         title: '修復長篇指引中文翻譯截斷問題，並為中文／英文／中英雙語全面加上編號重點卡片排版',

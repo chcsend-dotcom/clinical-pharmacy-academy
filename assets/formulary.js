@@ -48,7 +48,7 @@
     if (Array.isArray(f)) favorites = new Set(f);
     const c = JSON.parse(localStorage.getItem("cpa_adult_cmp") || "[]");
     if (Array.isArray(c)) compareList = c.slice(0, 3);
-    const zc = JSON.parse(localStorage.getItem("cpa_zh_cache_v5") || "{}");
+    const zc = JSON.parse(localStorage.getItem("cpa_zh_cache_v6") || "{}");
     if (zc && typeof zc === "object") zhCache = zc;
   } catch (_) {}
 
@@ -133,7 +133,7 @@
         // Evict oldest 600 entries to stay well within localStorage quota
         for (let i = 0; i < 600; i++) delete zhCache[keys[i]];
       }
-      localStorage.setItem("cpa_zh_cache_v5", JSON.stringify(zhCache));
+      localStorage.setItem("cpa_zh_cache_v6", JSON.stringify(zhCache));
     } catch (_) {}
   }
 
@@ -307,6 +307,8 @@
     "Omeprazole", "Esomeprazole", "Pantoprazole", "Lansoprazole", "Rabeprazole", "Famotidine", "Sucralfate", "Octreotide", "Lactulose", "Rifaximin",
     "Methotrexate", "Tacrolimus", "Cyclosporine", "Mycophenolate", "Sirolimus", "Everolimus", "Azathioprine", "Cyclophosphamide", "Allopurinol", "Febuxostat", "Colchicine",
     "Norepinephrine", "Epinephrine", "Vasopressin", "Dopamine", "Dobutamine", "Milrinone", "Phenylephrine", "Nitroglycerin", "Nitroprusside",
+    "Alpha-Lipoic Acid", "Beta-Blockers", "Beta-Blocker", "Articaine", "Acarbose", "Acamprosate", "Acitretin", "Acyclovir", "Valacyclovir",
+    "CYP3A4", "CYP2D6", "CYP2C9", "CYP2C19", "CYP1A2", "P-gp", "ACE Inhibitors", "ARBs", "SSRIs", "SNRIs", "MAOIs", "PPIs", "NSAIDs",
   ];
   const COMMON_DRUGS_RX = new RegExp(`\\b(?:${COMMON_DRUGS_EN.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "gi");
 
@@ -531,19 +533,19 @@
       const zhItems = splitClinicalPoints(getLocalizedRaw(rawText, "zh"));
       const enItems = splitClinicalPoints(rawText);
       const zhHtml = zhItems.length
-        ? `<ul class="bullet-list">${zhItems.map((it, i) => `<li><span class="tag-pill">${i + 1}</span>${highlightClinicalText(it)}</li>`).join("")}</ul>`
+        ? `<ul class="bullet-list">${zhItems.map((it) => `<li>${highlightClinicalText(it)}</li>`).join("")}</ul>`
         : highlightClinicalText(getLocalizedRaw(rawText, "zh"));
       const enHtml = enItems.length
-        ? `<ul class="bullet-list">${enItems.map((it, i) => `<li><span class="tag-pill">${i + 1}</span>${highlightClinicalText(it)}</li>`).join("")}</ul>`
+        ? `<ul class="bullet-list">${enItems.map((it) => `<li>${highlightClinicalText(it)}</li>`).join("")}</ul>`
         : highlightClinicalText(rawText);
       return `
         <div class="bilingual-grid">
           <div class="bilingual-col">
-            <div class="bilingual-col-lbl">🇹🇼 繁體中文對照（共 ${zhItems.length || 1} 項重點）</div>
+            <div class="bilingual-col-lbl">🇹🇼 繁體中文對照</div>
             ${zhHtml}
           </div>
           <div class="bilingual-col">
-            <div class="bilingual-col-lbl">🇺🇸 English 原文（共 ${enItems.length || 1} 項重點）</div>
+            <div class="bilingual-col-lbl">🇺🇸 English 原文</div>
             ${enHtml}
           </div>
         </div>
@@ -552,7 +554,7 @@
     const text = lang === "en" ? String(rawText || "") : getLocalizedRaw(rawText, "zh");
     const items = splitClinicalPoints(text);
     if (!items.length) return `<div class="source-text">${renderLocalizedBlock(rawText, lang)}</div>`;
-    return `<ul class="bullet-list">${items.map((it, i) => `<li><span class="tag-pill">${i + 1}</span>${highlightClinicalText(it)}</li>`).join("")}</ul>`;
+    return `<ul class="bullet-list">${items.map((it) => `<li>${highlightClinicalText(it)}</li>`).join("")}</ul>`;
   }
 
   function renderLocalizedBlock(raw, lang = displayLang) {
