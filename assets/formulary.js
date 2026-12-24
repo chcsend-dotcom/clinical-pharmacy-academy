@@ -48,7 +48,7 @@
     if (Array.isArray(f)) favorites = new Set(f);
     const c = JSON.parse(localStorage.getItem("cpa_adult_cmp") || "[]");
     if (Array.isArray(c)) compareList = c.slice(0, 3);
-    const zc = JSON.parse(localStorage.getItem("cpa_zh_cache_v1") || "{}");
+    const zc = JSON.parse(localStorage.getItem("cpa_zh_cache_v2") || "{}");
     if (zc && typeof zc === "object") zhCache = zc;
   } catch (_) {}
 
@@ -133,29 +133,88 @@
         // Evict oldest 600 entries to stay well within localStorage quota
         for (let i = 0; i < 600; i++) delete zhCache[keys[i]];
       }
-      localStorage.setItem("cpa_zh_cache_v1", JSON.stringify(zhCache));
+      localStorage.setItem("cpa_zh_cache_v2", JSON.stringify(zhCache));
     } catch (_) {}
   }
 
-  // Protect clinical numbers/units/abbreviations so machine translation NEVER corrupts doses!
-  function protectClinicalTokens(text) {
+  // Common clinical drug names to ALWAYS keep in English (never mistranslate to 阿利沙巴 / 華法林 / etc.)
+  const COMMON_DRUGS_EN = [
+    "Apixaban", "Rivaroxaban", "Dabigatran", "Edoxaban", "Warfarin", "Heparin", "Enoxaparin", "Fondaparinux", "Argatroban", "Bivalirudin",
+    "Aspirin", "Clopidogrel", "Prasugrel", "Ticagrelor", "Cangrelor", "Cilostazol",
+    "Vancomycin", "Teicoplanin", "Linezolid", "Daptomycin", "Piperacillin-tazobactam", "Piperacillin", "Tazobactam",
+    "Cefepime", "Ceftriaxone", "Cefazolin", "Ceftazidime", "Meropenem", "Imipenem", "Ertapenem", "Aztreonam",
+    "Gentamicin", "Tobramycin", "Amikacin", "Levofloxacin", "Ciprofloxacin", "Moxifloxacin", "Azithromycin", "Clarithromycin",
+    "Amphotericin B", "Fluconazole", "Voriconazole", "Posaconazole", "Isavuconazole", "Caspofungin", "Micafungin", "Anidulafungin",
+    "Metformin", "Insulin", "Empagliflozin", "Dapagliflozin", "Canagliflozin", "Semaglutide", "Tirzepatide", "Liraglutide", "Sitagliptin", "Linagliptin", "Glimepiride", "Pioglitazone",
+    "Spironolactone", "Eplerenone", "Finerenone", "Furosemide", "Torsemide", "Bumetanide", "Hydrochlorothiazide", "Chlorthalidone", "Metolazone",
+    "Lisinopril", "Enalapril", "Ramipril", "Captopril", "Losartan", "Valsartan", "Candesartan", "Irbesartan", "Sacubitril",
+    "Amlodipine", "Nifedipine", "Nicardipine", "Diltiazem", "Verapamil", "Metoprolol", "Carvedilol", "Bisoprolol", "Propranolol", "Esmolol", "Labetalol",
+    "Amiodarone", "Digoxin", "Lidocaine", "Flecainide", "Propafenone", "Sotalol", "Dofetilide", "Adenosine", "Atropine",
+    "Atorvastatin", "Rosuvastatin", "Simvastatin", "Pravastatin", "Ezetimibe", "Fenofibrate", "Evolocumab", "Alirocumab",
+    "Acetaminophen", "Paracetamol", "Ibuprofen", "Naproxen", "Ketorolac", "Celecoxib", "Diclofenac", "Indomethacin", "Meloxicam",
+    "Morphine", "Fentanyl", "Hydromorphone", "Oxycodone", "Tramadol", "Methadone", "Naloxone", "Propofol", "Midazolam", "Lorazepam", "Diazepam", "Dexmedetomidine", "Ketamine", "Etomidate", "Rocuronium", "Cisatracurium",
+    "Phenytoin", "Fosphenytoin", "Levetiracetam", "Valproate", "Valproic acid", "Carbamazepine", "Lamotrigine", "Lacosamide", "Phenobarbital", "Topiramate", "Gabapentin", "Pregabalin",
+    "Lithium", "Clozapine", "Olanzapine", "Quetiapine", "Risperidone", "Haloperidol", "Sertraline", "Fluoxetine", "Escitalopram", "Venlafaxine", "Duloxetine", "Bupropion",
+    "Prednisone", "Prednisolone", "Methylprednisolone", "Hydrocortisone", "Dexamethasone", "Fludrocortisone",
+    "Omeprazole", "Esomeprazole", "Pantoprazole", "Lansoprazole", "Rabeprazole", "Famotidine", "Sucralfate", "Octreotide", "Lactulose", "Rifaximin",
+    "Methotrexate", "Tacrolimus", "Cyclosporine", "Mycophenolate", "Sirolimus", "Everolimus", "Azathioprine", "Cyclophosphamide", "Allopurinol", "Febuxostat", "Colchicine",
+    "Norepinephrine", "Epinephrine", "Vasopressin", "Dopamine", "Dobutamine", "Milrinone", "Phenylephrine", "Nitroglycerin", "Nitroprusside",
+  ];
+  const COMMON_DRUGS_RX = new RegExp(`\\b(?:${COMMON_DRUGS_EN.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "gi");
+
+  function trimCompleteSentence(text, maxLen) {
+    const t = String(text || "").trim();
+    if (t.length <= maxLen) return t;
+    const sub = t.slice(0, maxLen);
+    const matches = [...sub.matchAll(/[.。!?;；\n](?:\s|$)/g)];
+    if (matches.length && matches[matches.length - 1].index > maxLen * 0.45) {
+      return sub.slice(0, matches[matches.length - 1].index + 1).trim();
+    }
+    return sub.replace(/\s+\S*$/, "").trim() + "。";
+  }
+
+  // Protect clinical numbers, units, abbreviations, AND English drug names with Google-Translate-safe tokens (QZX00Q)
+  function protectClinicalTokens(text, extraDrugNames = []) {
     const tokens = [];
-    const masked = String(text).replace(
-      /(\b\d+(?:\.\d+)?(?:\s*(?:to|–|-)\s*\d+(?:\.\d+)?)?\s*(?:mg\/kg(?:\/(?:day|dose|hr|hour|min))?|mcg\/kg(?:\/(?:min|hr|hour|dose))?|mL\/kg(?:\/(?:hr|hour))?|units?\/kg|mEq\/kg|mg(?:\/(?:day|dose|mL|min|m2))?|mcg(?:\/(?:day|dose|min|hr))?|g(?:\/(?:day|dose))?|mL\/min(?:\/1\.73\s*m2)?|mEq\/L|mmol\/L|IU|%|units?)\b|\b(?:CrCl|eGFR|GFR|Child-Pugh|AUC\/MIC|HD|PD|CAPD|CRRT|PIRRT|IV|IM|PO|SubQ|SUBQ|Q\d+(?:–|-)\d+H|Q\d+H|BID|TID|QID|PRN|INR|aPTT|anti-Xa|QTc)\b)/g,
-      (m) => {
-        const idx = tokens.length;
-        tokens.push(m);
-        return `[[C${idx}]]`;
-      }
+    const addTok = (m) => {
+      const idx = tokens.length;
+      tokens.push(m);
+      return ` QZX${String(idx).padStart(2, "0")}Q `;
+    };
+    let masked = String(text)
+      .replace(/\bm\s*\(\s*2\s*\)/gi, "m²")
+      .replace(/(\b1\.73\s*|\b\/)m2\b/gi, "$1m²")
+      .replace(/\s*\(\s*Ref(?:erences?)?(?:\s*[\d,\s–-]+)?\s*\)/gi, "");
+
+    // 1. Protect extra drug names (current monograph drug name etc.)
+    const cleanExtras = extraDrugNames.filter((n) => n && n.length >= 4);
+    if (cleanExtras.length) {
+      const rxExtra = new RegExp(`\\b(?:${cleanExtras.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "gi");
+      masked = masked.replace(rxExtra, (m) => addTok(m));
+    }
+    // 2. Protect common clinical drug names
+    masked = masked.replace(COMMON_DRUGS_RX, (m) => addTok(m));
+    // 3. Protect dosing numbers, units, and clinical abbreviations
+    masked = masked.replace(
+      /(\b\d+(?:\.\d+)?(?:\s*(?:to|–|-)\s*\d+(?:\.\d+)?)?\s*(?:mg\/kg(?:\/(?:day|dose|hr|hour|min))?|mcg\/kg(?:\/(?:min|hr|hour|dose))?|mL\/kg(?:\/(?:hr|hour))?|units?\/kg|mEq\/kg|mg(?:\/(?:day|dose|mL|min|m²|m2))?|mcg(?:\/(?:day|dose|min|hr))?|g(?:\/(?:day|dose))?|mL\/min(?:\/1\.73\s*m²)?|mEq\/L|mmol\/L|ng\*hr\/mL|ng·hr\/mL|IU|%|units?)\b|\b1\.73\s*m²\b|\b(?:CrCl|eGFR|GFR|SCr|Child-Pugh|AUC\/MIC|AUC0-\d+|AUC|HbA1c|PTH|HD|PD|CAPD|CRRT|PIRRT|IV|IM|PO|SubQ|SUBQ|Q\d+(?:–|-)\d+H|Q\d+H|BID|TID|QID|PRN|INR|aPTT|PT|CBC|ANC|anti-Xa|QTc|NSAIDs?|DOACs?|ACEi|ARB)\b)/g,
+      (m) => addTok(m)
     );
     return { masked, tokens };
   }
 
   function restoreClinicalTokens(text, tokens) {
-    return text.replace(/\[\[\s*C(\d+)\s*\]\]/gi, (_, idx) => tokens[Number(idx)] ?? "");
+    let out = String(text || "").replace(/\s*QZX\s*(\d{2,3})\s*Q\s*/gi, (_, idx) => {
+      const val = tokens[Number(idx)];
+      return val !== undefined ? ` ${val} ` : "";
+    });
+    // Strip any leftover Chinese "(參考文獻)" or citation lists
+    out = out.replace(/\s*[（(]\s*參考文獻[^）)]*[）)]/g, "");
+    out = out.replace(/\bm\s*\(\s*2\s*\)/gi, "m²");
+    out = out.replace(/\s{2,}/g, " ").replace(/\s+([，。；：、）)])/g, "$1").trim();
+    return out;
   }
 
-  async function translateBatchToZh(strings) {
+  async function translateBatchToZh(strings, extraDrugNames = []) {
     const todo = [];
     const seen = new Set();
     for (const s of strings) {
@@ -167,14 +226,13 @@
     }
     if (!todo.length) return false;
 
-    // Batch in chunks of ~1400 chars separated by unique delimiter
     const SEP = "\n@@@\n";
     let chunk = [];
     let chunkLen = 0;
     const batches = [];
     for (const item of todo) {
-      const capped = item.raw.slice(0, 1200);
-      if (chunkLen + capped.length > 1400 && chunk.length) {
+      const capped = trimCompleteSentence(item.raw, 1300);
+      if (chunkLen + capped.length > 1500 && chunk.length) {
         batches.push(chunk);
         chunk = [];
         chunkLen = 0;
@@ -186,10 +244,10 @@
 
     let updated = false;
     await Promise.all(
-      batches.slice(0, 8).map(async (b) => {
+      batches.slice(0, 10).map(async (b) => {
         try {
           const joined = b.map((x) => x.text).join(SEP);
-          const { masked, tokens } = protectClinicalTokens(joined);
+          const { masked, tokens } = protectClinicalTokens(joined, extraDrugNames);
           const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=${encodeURIComponent(masked)}`;
           const res = await fetch(url);
           if (!res.ok) return;
@@ -203,9 +261,8 @@
             }
             updated = true;
           } else {
-            // Fallback single-item save if delimiter shifted
             for (const item of b) {
-              const { masked: m1, tokens: t1 } = protectClinicalTokens(item.text);
+              const { masked: m1, tokens: t1 } = protectClinicalTokens(item.text, extraDrugNames);
               const r1 = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=${encodeURIComponent(m1)}`);
               if (!r1.ok) continue;
               const j1 = await r1.json();
@@ -229,35 +286,57 @@
     return getCachedZh(raw) || quickZhFallback(raw);
   }
 
-  // Clinical Syntax Highlighter (Pediatric Hub Style)
+  // Clinical Syntax Highlighter (Pediatric Hub Style — rich bold/color/chips so text is scannable!)
   function highlightClinicalText(raw) {
     if (!raw) return "";
-    let h = escapeHtml(raw);
+    let h = escapeHtml(String(raw).replace(/\bm\s*\(\s*2\s*\)/gi, "m²").replace(/\s*[（(]\s*參考文獻[^）)]*[）)]/g, ""));
+
+    // Bold lead-in topic phrases before colon
+    h = h.replace(/(^|\n)([^。；\n<>]{2,32}[：:])(\s*)/g, '$1<span class="lead-term">$2</span>$3');
+
+    // Critical safety / red flags (Red bold pill)
     h = h.replace(
-      /(絕對禁忌|禁用於|禁用|切勿超過|切勿使用|切勿|黑框警訊|危及生命|致命|避免使用|立即停藥|休克|腎毒性|肝毒性|耳毒性|過敏性休克|乳酸中毒|橫紋肌溶解|血清素症候群|\b(?:contraindicated|black box|boxed warning|life-threatening|fatal|anaphylaxis|extravasation|necrosis|torsades de pointes|QT prolongation|serotonin syndrome|lactic acidosis|rhabdomyolysis|hepatotoxicity|nephrotoxicity|avoid use|do not use|not interchangeable)\b)/gi,
+      /(絕對禁忌|禁用於|禁用|切勿超過|切勿使用|切勿|黑框警訊|危及生命|致命|避免使用|謹慎使用|過早停用|立即停藥|休克|出血風險|血栓事件|嚴重腎功能不全|嚴重肝功能不全|腎毒性|肝毒性|耳毒性|過敏性休克|乳酸中毒|橫紋肌溶解|血清素症候群|\b(?:contraindicated|black box|boxed warning|life-threatening|fatal|anaphylaxis|extravasation|necrosis|torsades de pointes|QT prolongation|serotonin syndrome|lactic acidosis|rhabdomyolysis|hepatotoxicity|nephrotoxicity|avoid use|do not use|not interchangeable|bleeding risk|thrombotic events?)\b)/gi,
       '<span class="hl-danger">$1</span>'
     );
+    // Strong recommendations / first-line / goals (Green bold pill)
     h = h.replace(
-      /(首選|第一線|強烈建議|黃金標準|\b(?:Strong recommendation|first-line|drug of choice|preferred|gold standard|FDA[- ]approved)\b)/gi,
+      /(首選|第一線|強烈建議|黃金標準|治療目標|最佳劑量|血糖控制|達標|實證建議|\b(?:Strong recommendation|first-line|drug of choice|preferred|gold standard|FDA[- ]approved)\b)/gi,
       '<span class="hl-strong">$1</span>'
     );
+    // Dosing numbers, lab cutoffs, units, frequencies (Blue bold chip)
     h = h.replace(
-      /(\b\d+(?:\.\d+)?(?:\s*(?:to|–|-)\s*\d+(?:\.\d+)?)?\s*(?:mg\/kg(?:\/(?:day|dose|hr|hour|min))?|mcg\/kg(?:\/(?:min|hr|hour|dose))?|mL\/kg(?:\/(?:hr|hour))?|units?\/kg|mEq\/kg|mg(?:\/(?:day|dose|mL|min|m2))?|mcg(?:\/(?:day|dose|min|hr))?|g(?:\/(?:day|dose))?|grams?|mL\/min(?:\/1\.73\s*m2)?|mEq\/L|mmol\/L|IU|%|units?)\b|\b\d+(?:–|-)\d+\s*(?:小時|分鐘|天|週|歲)|\b每\s*\d+(?:–|-)?\d*\s*(?:小時|天|週))/gi,
+      /([<>≤≥]\s*\d+(?:\.\d+)?\s*(?:mL\/min(?:\/1\.73\s*m²)?|mg\/dL|mEq\/L|mmol\/L|g\/dL|mcg\/mL|%|歲|小時|天)|\b\d+(?:\.\d+)?(?:\s*(?:to|–|-)\s*\d+(?:\.\d+)?)?\s*(?:mg\/kg(?:\/(?:day|dose|hr|hour|min))?|mcg\/kg(?:\/(?:min|hr|hour|dose))?|mL\/kg(?:\/(?:hr|hour))?|units?\/kg|mEq\/kg|mg(?:\/(?:day|dose|mL|min|m²))?|mcg(?:\/(?:day|dose|min|hr))?|g(?:\/(?:day|dose))?|grams?|mL\/min(?:\/1\.73\s*m²)?|mEq\/L|mmol\/L|ng\*hr\/mL|IU|%|units?|倍)\b|\b1\.73\s*m²\b|\b\d+(?:–|-)\d+\s*(?:小時|分鐘|天|週|歲)|\b每(?:日|天|週)\s*(?:一|二|兩|三|四|\d+)\s*次|\b每\s*\d+(?:–|-)?\d*\s*(?:小時|天|週))/gi,
       '<span class="dose-chip">$1</span>'
     );
     h = h.replace(
       /(\b(?:Q\d+(?:–|-)\d+H|Q\d+H|BID|TID|QID|QD|PRN|MAX(?:IMUM)?\s*(?:daily|single)?\s*(?:dose)?:?\s*\d+(?:,\d+)?(?:\.\d+)?\s*(?:mg|mcg|g|mL|units?)?(?:\/(?:day|dose))?)\b)/gi,
       '<span class="dose-chip">$1</span>'
     );
+    // Routes (Teal chip)
     h = h.replace(
       /\b(IV|IM|PO|SubQ|SUBQ|Intravenous|Intramuscular|Subcutaneous|Oral|Topical|Ophthalmic|Inhalation|Intranasal)\b/g,
       '<span class="route-chip">$1</span>'
     );
+    // Key diagnostic markers, symptoms, and organ conditions (Indigo highlight)
     h = h.replace(
-      /\b(CrCl|eGFR|GFR|SCr|Child-Pugh|INR|aPTT|anti-Xa|AUC\/MIC|QTc|ALT|AST|CBC|ANC|HD|CRRT|CAPD|PIRRT|PD)\b/g,
+      /(高血鈣|高鈣血症|低血鈣|高血鉀|低血鉀|低血鈉|骨密度低|骨質疏鬆症?|骨折|腎結石|副甲狀腺素|原發性副甲狀腺功能亢進症?|多尿|多飲|便秘|厭食|嘔吐|心房顫動|心房撲動|末期腎病|間歇性血液透析|血液透析|腹膜透析|肝硬化|貧血|血小板低下|肝功能檢查|血清肌酸酐|\b(?:CrCl|eGFR|GFR|SCr|Child-Pugh|INR|aPTT|PT|anti-Xa|AUC\/MIC|AUC0-\d+|AUC|HbA1c|PTH|QTc|ALT|AST|CBC|ANC|HD|CRRT|CAPD|PIRRT|PD)\b)/g,
       '<span class="hl-diag">$1</span>'
     );
     return h;
+  }
+
+  function renderRichBulletCards(rawText, lang = displayLang) {
+    const text = lang === "en" ? rawText : getLocalizedRaw(rawText, "zh");
+    const items = String(text || "")
+      .split(/\n+|(?=[●⚬•])/)
+      .map((s) => s.replace(/^[●⚬•\-]\s*/, "").trim())
+      .filter((s) => s.length >= 6);
+    if (!items.length) return `<div class="source-text">${renderLocalizedBlock(rawText, lang)}</div>`;
+    if (lang === "bi") {
+      return renderLocalizedBlock(rawText, "bi");
+    }
+    return `<ul class="bullet-list">${items.map((it) => `<li>${highlightClinicalText(it)}</li>`).join("")}</ul>`;
   }
 
   function renderLocalizedBlock(raw, lang = displayLang) {
@@ -829,7 +908,7 @@
     for (const sd of EXTRA_SECTIONS) {
       (d.sections[sd.key] || []).forEach((blk) => strings.push(blk.text));
     }
-    const updated = await translateBatchToZh(strings);
+    const updated = await translateBatchToZh(strings, [d.name]);
     if (updated && currentModalDrug && currentModalDrug.id === d.id) {
       renderDrugModal();
     }
@@ -1342,7 +1421,7 @@
       html += `
         <div class="modal-section ok">
           <h3 class="modal-section-title">🎯 Overview &amp; Recommendations（總覽與實證建議）</h3>
-          <div class="source-text">${renderLocalizedBlock(t.overview, displayLang)}</div>
+          ${renderRichBulletCards(t.overview, displayLang)}
         </div>
       `;
     }
@@ -1350,7 +1429,7 @@
       html += `
         <div class="modal-section eval">
           <h3 class="modal-section-title">🔬 Evaluation &amp; Diagnosis（臨床評估與診斷）</h3>
-          <div class="source-text">${renderLocalizedBlock(t.evaluation, displayLang)}</div>
+          ${renderRichBulletCards(t.evaluation, displayLang)}
         </div>
       `;
     }
@@ -1358,7 +1437,7 @@
       html += `
         <div class="modal-section adj">
           <h3 class="modal-section-title">💊 Management &amp; Treatment（實證治療與處置）</h3>
-          <div class="source-text">${renderLocalizedBlock(t.management, displayLang)}</div>
+          ${renderRichBulletCards(t.management, displayLang)}
         </div>
       `;
     }
@@ -1751,6 +1830,7 @@
     highlightClinicalText,
     getLocalizedRaw,
     translateBatchToZh,
+    trimCompleteSentence,
   };
 
   initTheme();

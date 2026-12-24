@@ -243,16 +243,17 @@
     const details = await Promise.all(orders.map((o) => api.getDrugDetail(o.drug.id, o.drug.shard || o.drug.atc1)));
     const topics = api.getTopics();
 
-    // Pre-translate matched drug adjustment/safety snippets to fluent Traditional Chinese
+    // Pre-translate matched drug adjustment/safety snippets to fluent Traditional Chinese (protecting all ordered drug names in English!)
     const toZh = [];
+    const orderedNames = orders.map((o) => o.drug.name);
     details.forEach((det) => {
       if (!det) return;
       (det.adj_table || []).forEach((r) => { toZh.push(r.cond); toZh.push(r.action); });
-      if (det.dosing_table && det.dosing_table[0]) toZh.push(det.dosing_table[0].dose.slice(0, 260));
-      if (det.sections.boxed_warning && det.sections.boxed_warning[0]) toZh.push(det.sections.boxed_warning[0].text.slice(0, 220));
-      if (det.sections.monitoring && det.sections.monitoring[0]) toZh.push(det.sections.monitoring[0].text.slice(0, 200));
+      if (det.dosing_table && det.dosing_table[0]) toZh.push(api.trimCompleteSentence(det.dosing_table[0].dose, 380));
+      if (det.sections.boxed_warning && det.sections.boxed_warning[0]) toZh.push(api.trimCompleteSentence(det.sections.boxed_warning[0].text, 380));
+      if (det.sections.monitoring && det.sections.monitoring[0]) toZh.push(api.trimCompleteSentence(det.sections.monitoring[0].text, 380));
     });
-    await api.translateBatchToZh(toZh);
+    await api.translateBatchToZh(toZh, orderedNames);
 
     // 1. Abnormal Lab Findings + Matching DynaMed Adult Topics
     const labFindings = [];
@@ -487,17 +488,17 @@
                     </ul>
                   </div>`
                 : det.dosing_table && det.dosing_table.length
-                ? `<div style="font-size:12.5px;margin-bottom:5px;"><b>💊 實證成人標準劑量對照：</b>${api.highlightClinicalText(api.getLocalizedRaw(det.dosing_table[0].dose.slice(0, 260), "zh"))}</div>`
+                ? `<div style="font-size:12.5px;margin-bottom:5px;"><b>💊 實證成人標準劑量對照：</b>${api.highlightClinicalText(api.getLocalizedRaw(api.trimCompleteSentence(det.dosing_table[0].dose, 380), "zh"))}</div>`
                 : ""
             }
             ${
               hasBbw
-                ? `<div style="font-size:12.5px;color:var(--danger);margin-top:4px;"><b>🚨 黑框警訊：</b>${api.highlightClinicalText(api.getLocalizedRaw(det.sections.boxed_warning[0].text.slice(0, 220), "zh"))}</div>`
+                ? `<div style="font-size:12.5px;color:var(--danger);margin-top:4px;"><b>🚨 黑框警訊：</b>${api.highlightClinicalText(api.getLocalizedRaw(api.trimCompleteSentence(det.sections.boxed_warning[0].text, 380), "zh"))}</div>`
                 : ""
             }
             ${
               det.sections.monitoring && det.sections.monitoring.length
-                ? `<div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;"><b>📊 建議監測指標：</b>${api.highlightClinicalText(api.getLocalizedRaw(det.sections.monitoring[0].text.slice(0, 200), "zh"))}</div>`
+                ? `<div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;"><b>📊 建議監測指標：</b>${api.highlightClinicalText(api.getLocalizedRaw(api.trimCompleteSentence(det.sections.monitoring[0].text, 380), "zh"))}</div>`
                 : ""
             }
           </div>
