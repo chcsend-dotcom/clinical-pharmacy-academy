@@ -48,7 +48,7 @@
     if (Array.isArray(f)) favorites = new Set(f);
     const c = JSON.parse(localStorage.getItem("cpa_adult_cmp") || "[]");
     if (Array.isArray(c)) compareList = c.slice(0, 3);
-    const zc = JSON.parse(localStorage.getItem("cpa_zh_cache_v3") || "{}");
+    const zc = JSON.parse(localStorage.getItem("cpa_zh_cache_v4") || "{}");
     if (zc && typeof zc === "object") zhCache = zc;
   } catch (_) {}
 
@@ -133,7 +133,7 @@
         // Evict oldest 600 entries to stay well within localStorage quota
         for (let i = 0; i < 600; i++) delete zhCache[keys[i]];
       }
-      localStorage.setItem("cpa_zh_cache_v3", JSON.stringify(zhCache));
+      localStorage.setItem("cpa_zh_cache_v4", JSON.stringify(zhCache));
     } catch (_) {}
   }
 
@@ -266,6 +266,11 @@
     }
     // Taiwan clinical phrasing normalization
     return out
+      .replace(/老年科的/g, "高齡成人")
+      .replace(/老年人的/g, "高齡成人")
+      .replace(/老年人/g, "高齡成人")
+      .replace(/1\.73\s*m?\s*[（(]\s*2\s*[）)]/gi, "1.73 m²")
+      .replace(/m\s*[（(]\s*2\s*[）)]/gi, "m²")
       .replace(/片劑/g, "錠劑")
       .replace(/混懸劑/g, "懸浮液")
       .replace(/血栓性血小板減少性紫癜/g, "血栓性血小板低下紫斑症")
@@ -470,15 +475,18 @@
   }
 
   function renderRichBulletCards(rawText, lang = displayLang) {
-    const text = lang === "en" ? rawText : getLocalizedRaw(rawText, "zh");
-    const items = String(text || "")
-      .split(/\n+|(?=[●⚬•])/)
-      .map((s) => s.replace(/^[●⚬•\-]\s*/, "").trim())
+    if (lang === "bi") return renderLocalizedBlock(rawText, "bi");
+    let text = lang === "en" ? String(rawText || "") : getLocalizedRaw(rawText, "zh");
+    // Break inline bullet markers and repeated condition sub-headings onto clean separate lines
+    text = text
+      .replace(/\s*[●⚬•]\s*/g, "\n")
+      .replace(/(?<=[^\n])(?=(?:成人腎功能不全|成人透析|肝功能不全|血液透析|混合血液透析|高齡成人|透析|腎功能不全|連續性腎臟替代|延長間歇性|腹膜透析)\s*[（(:：])/g, "\n")
+      .replace(/^[。；;.,:\s]+/, "");
+    const items = text
+      .split(/\n+/)
+      .map((s) => s.replace(/^[●⚬•\-。；;]\s*/, "").replace(/[;；]\s*$/, "。").trim())
       .filter((s) => s.length >= 6);
     if (!items.length) return `<div class="source-text">${renderLocalizedBlock(rawText, lang)}</div>`;
-    if (lang === "bi") {
-      return renderLocalizedBlock(rawText, "bi");
-    }
     return `<ul class="bullet-list">${items.map((it) => `<li>${highlightClinicalText(it)}</li>`).join("")}</ul>`;
   }
 
@@ -1305,24 +1313,22 @@
       `;
     }
 
-    // 4. Extra Clinical Sections (Indications, Adverse Effects, Interactions, Pregnancy, Admin, Monitoring, MOA/PK)
+    // 4. Extra Clinical Sections (Formatted cleanly into individual bullet cards — NEVER walls of text!)
     for (const sd of availExtra) {
       if (modalSectionFilter !== "all" && modalSectionFilter !== sd.key) continue;
       html += `
         <div class="modal-section ${sd.cls}">
           <h3 class="modal-section-title">${sd.icon} ${sd.title}</h3>
-          <ul class="bullet-list">
-            ${d.sections[sd.key]
-              .map(
-                (blk) => `
-              <li>
-                <div style="margin-bottom:5px;">${sourceBadgeHtml(blk.source)}</div>
-                ${renderLocalizedBlock(blk.text, displayLang)}
-              </li>
-            `
-              )
-              .join("")}
-          </ul>
+          ${d.sections[sd.key]
+            .map(
+              (blk) => `
+            <div style="margin-bottom:10px;">
+              <div style="margin-bottom:6px;">${sourceBadgeHtml(blk.source)}</div>
+              ${renderRichBulletCards(blk.text, displayLang)}
+            </div>
+          `
+            )
+            .join("")}
         </div>
       `;
     }

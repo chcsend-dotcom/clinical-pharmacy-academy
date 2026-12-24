@@ -628,15 +628,9 @@
     });
     $("rxReportWrap").querySelectorAll("[data-open-calc]").forEach((b) => {
       b.addEventListener("click", () => {
-        api.switchTab("calc");
-        setTimeout(() => {
-          const el = document.getElementById(b.dataset.openCalc);
-          if (el) {
-            el.scrollIntoView({ behavior: "smooth", block: "center" });
-            el.style.outline = "3px solid var(--primary)";
-            setTimeout(() => (el.style.outline = ""), 2200);
-          }
-        }, 120);
+        if (window.MDCALC_SUITE && typeof window.MDCALC_SUITE.openPopup === "function") {
+          window.MDCALC_SUITE.openPopup(b.dataset.openCalc);
+        }
       });
     });
   }

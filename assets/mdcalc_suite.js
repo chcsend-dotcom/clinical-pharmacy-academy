@@ -767,6 +767,47 @@
     });
   }
 
+  // In-Place Floating Calculator Popup (moves live DOM card in & restores on close -> zero tab jump, preserves all state!)
+  let popupActiveCard = null;
+  let popupPlaceholder = null;
+
+  function closeCalcPopup() {
+    const modal = $("calcPopupModal");
+    if (modal) modal.classList.remove("open");
+    if (popupActiveCard && popupPlaceholder && popupPlaceholder.parentNode) {
+      popupPlaceholder.parentNode.replaceChild(popupActiveCard, popupPlaceholder);
+    }
+    popupActiveCard = null;
+    popupPlaceholder = null;
+  }
+
+  function openCalcPopup(calcId) {
+    // Ensure all calculators are rendered so the card exists
+    if (!document.getElementById(calcId)) {
+      activeCat = "all";
+      calcQuery = "";
+      if ($("mdcalcSearch")) $("mdcalcSearch").value = "";
+      renderMdCalcGrid();
+    }
+    const card = document.getElementById(calcId);
+    const modal = $("calcPopupModal");
+    const body = $("calcPopupBody");
+    if (!card || !modal || !body) return;
+
+    closeCalcPopup();
+    const def = CALCULATORS.find((c) => c.id === calcId);
+    if ($("calcPopupTitle")) $("calcPopupTitle").textContent = def ? def.title : "臨床計算機";
+
+    popupPlaceholder = document.createElement("div");
+    popupPlaceholder.style.display = "none";
+    card.parentNode.insertBefore(popupPlaceholder, card);
+    popupActiveCard = card;
+
+    body.innerHTML = "";
+    body.appendChild(card);
+    modal.classList.add("open");
+  }
+
   function initMdCalc() {
     $("mdcalcCatBar")?.querySelectorAll("[data-ccat]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -779,10 +820,19 @@
       calcQuery = e.target.value;
       renderMdCalcGrid();
     });
+    $("btnCalcPopupClose")?.addEventListener("click", closeCalcPopup);
+    $("calcPopupModal")?.addEventListener("click", (e) => {
+      if (e.target === $("calcPopupModal")) closeCalcPopup();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && $("calcPopupModal")?.classList.contains("open")) closeCalcPopup();
+    });
     renderMdCalcGrid();
   }
 
   window.MDCALC_SUITE = {
+    openPopup: openCalcPopup,
+    closePopup: closeCalcPopup,
     onPatientUpdate() {
       updateRenalLiveBox();
       updateVancLiveBox();

@@ -316,6 +316,20 @@
     </div>
   </div>
 
+  <!-- In-Place Floating Calculator Modal (Zero Tab-Jumping!) -->
+  <div id="calcPopupModal" class="modal-overlay" role="dialog" aria-modal="true" style="z-index:620;">
+    <div class="modal-dialog" style="max-width:780px;">
+      <div class="modal-header">
+        <div>
+          <h2 id="calcPopupTitle" class="modal-title">臨床計算機</h2>
+          <div class="modal-sub">即時原處計算・關閉後維持原畫面位置不跳轉</div>
+        </div>
+        <button id="btnCalcPopupClose" class="modal-close" title="關閉 (Esc)">✕</button>
+      </div>
+      <div id="calcPopupBody" class="modal-body"></div>
+    </div>
+  </div>
+
   <!-- Verbatim Original PDF Evidence Viewer Modal -->
   <div id="rawPdfModal" class="modal-overlay" role="dialog" aria-modal="true" style="z-index:600;">
     <div class="modal-dialog" style="max-width:900px;">
