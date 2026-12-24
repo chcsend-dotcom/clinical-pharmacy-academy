@@ -19,7 +19,7 @@
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
-        <a href="formulary.html" class="px-3 py-1 rounded-lg bg-[var(--primary)] text-white font-bold hover:opacity-90 transition no-underline">📖 專業成人藥典 (3,138)</a>
+        <a href="formulary.html" class="px-3 py-1 rounded-lg bg-[var(--primary)] text-white font-bold hover:opacity-90 transition no-underline">📖 專業成人藥典 (3,142)</a>
         <a href="formulary.html?tab=topics" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] font-medium no-underline text-[var(--foreground)]">📚 成人指引庫 (413)</a>
         <span id="overall-progress-badge" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono">總進度：0 / 52 科</span>
         <button type="button" onclick="openVersionModal()" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] font-medium">📋 歷次版本</button>
@@ -76,11 +76,11 @@
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div class="space-y-1.5 max-w-2xl">
           <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-xs font-mono font-bold">
-            NEW · 嚴格依據 6,079 份 DynaMed・UpToDate・Micromedex 成人實證文獻（完全排除小兒・支援中英雙語對照）
+            NEW · 嚴格依據 6,086 份 DynaMed・UpToDate・Micromedex 成人實證文獻（完全排除小兒・Medi-Span 7 大引擎＋MDCalc 22 項計算機）
           </div>
-          <h2 class="text-lg sm:text-xl font-bold tracking-tight">📖 專業成人臨床藥典 ＋ WHO ATC 2026 反查 ＋ 413 篇成人臨床指引庫</h2>
+          <h2 class="text-lg sm:text-xl font-bold tracking-tight">📖 專業成人臨床藥典 ＋ Medi-Span 級處方判讀 ＋ MDCalc 22 項計算機</h2>
           <p class="text-xs sm:text-sm text-white/90 leading-relaxed">
-            收錄 <strong>3,138 種成人藥物專論</strong>，支援 <strong>🇹🇼 中文對照／🇺🇸 英文原文／🔀 中英雙語並排</strong> 即時切換，配備即時成人病人參數列（Cockcroft-Gault CrCl / CKD-EPI eGFR / IBW / AdjBW / Child-Pugh / 透析 / 孕哺連動高亮）、<strong>3 藥並排比較器</strong>與黑框警訊／腎肝調藥／TDM 臨床快篩。
+            收錄 <strong>3,142 種成人藥物專論</strong>與 <strong>413 篇成人指引</strong>，100% 純繁體中文／英文／雙語對照切換，配備即時病人參數劑量列連動、<strong>Medi-Span 7 大臨床決策引擎（支援自由輸入＋TXT/Word/PDF 上傳）</strong>與 <strong>22 項 MDCalc 級實證計算機（含 R-Ratio 肝毒性、MELD 3.0、Naranjo ADR）</strong>。
           </p>
         </div>
         <div class="flex flex-wrap gap-2 shrink-0">
@@ -218,6 +218,47 @@
 
     // ==================== VERSION CHANGELOG (YYYY/MM/DD/HH/MM) ====================
     const versionHistory = [
+      {
+        ver: '2026/12/25/00/05',
+        tag: '🚀 Medi-Span 7大引擎 ＋ MDCalc 22項臨床計算機 ＋ 100% 純繁體中文',
+        title: '整合並超越 Medi-Span 臨床決策支援引擎、建置 22 項 MDCalc 級精確驗算計算機與缺漏參數／假設值強制提醒',
+        items: [
+          '100% 純繁體中文（徹底禁止簡體字）：於 formulary.js 內建確定性簡轉繁臨床詞彙轉換器並升級至 cpa_zh_cache_v3，同步正規化台灣臨床用語（錠劑、懸浮液、症候群、谷底血中濃度 Trough、肌酸酐廓清率 CrCl）。',
+          '缺漏資料與假設值提醒機制：處方判讀若未輸入體重、身高、年齡、性別或 SCr，系統會明確標註假設值（如「未輸入體重 → 暫以 70 kg 假設估算 CrCl」）並列出各藥專屬必查檢驗（如 Vancomycin Trough/AUC、Acyclovir 適應症與天數），同時仍依現有資料給出即時實證建議（並支援 ivd→IV、gm→g 辨識及 Acyclovir/Vancomycin/Metformin 劑量頻次緊急異常判定）。',
+          'Medi-Span 7 大臨床決策支援 (CDS) 引擎：新增藥物過敏史快選（Penicillin/Cephalosporin/Sulfa/NSAID/Vancomycin/FQ/Opioid 交叉過敏篩檢）、共病禁忌快選（HFrEF/氣喘/肝硬化/消化道出血/QTc延長/MG/G6PD）、Major/Moderate 嚴重度分級交互作用（如 Vancomycin+Pip-Tazo、Vancomycin+Acyclovir、抗凝劑+NSAID、Carbapenem+Valproate）、ATC4 重複用藥、檢驗異常一鍵連動計算機與原檔實證直連。',
+          '全新 MDCalc 級成人臨床計算機總庫（22 項精確驗算公式）：涵蓋肝膽 DILI（R-Ratio 肝毒性分型、MELD 3.0 UNOS、Child-Pugh 一鍵同步參數列、FIB-4）、腎臟酸鹼電解質（CrCl/CKD-EPI 2021、FENa/FEUrea、ABG 五步 cAG/Winter\'s/Delta-Delta、Osmolar Gap、Katz/Hillier 校正血鈉與 FWD、校正血鈣與 Winter-Tozer Phenytoin）、心血管血栓（CHA₂DS₂-VASc/VA、HAS-BLED、Wells PE、4Ts HIT、QTc 三公式）、感染重症（Vancomycin/AG Hartford、CURB-65、Parkland 燒傷）與臨床藥學（Naranjo ADR 10 題、類固醇動態換算、Opioid MME & 幫浦速率換算）。'
+        ]
+      },
+      {
+        ver: '2026/12/24/23/38',
+        tag: '✨ 消除斷句／亂碼、英文藥名全保留、m² 上標與指引重點色塊化',
+        title: '全面清理全庫 3,142 藥與 413 篇指引之斷句、參考文獻雜訊與亂碼，並升級臨床指引視覺高亮卡片',
+        items: [
+          '翻譯佔位符升級為高穩定格式（QZX00Q）並保護當前藥名與 150+ 常見西藥英文成分名，徹底消除 [5C1]、apixaba▯ 等亂碼，且不論繁體中文版或英文版皆統一保留標準英文藥名（如 Apixaban、Warfarin、Vancomycin）。',
+          '全面導入 trimCompleteSentence 完整句尾截斷邏輯，徹底修復藥典專論、處方判讀與成人臨床指引的半句斷裂問題。',
+          '全面清除 (Ref)、（參考文獻）、4,5,6,7,8,9 尾端編號、UpToDate Senior Editorial Team 編輯群文字與 monitoring 殘留小兒句子，並將 1.73 m(2) 統一轉為正規上標 1.73 m²。',
+          '413 篇成人臨床指引之 Overview / Evaluation / Management 全面改為獨立白色圓角卡片條列，強化前導詞粗體深藍、紅旗警示紅底、治療目標綠底、劑量閾值藍晶片與症狀檢驗紫標。'
+        ]
+      },
+      {
+        ver: '2026/12/24/23/22',
+        tag: '🩺 兒科同級表格美學 ＋ 病人參數劑量列連動 ＋ 處方審核工作台',
+        title: '成人藥典升級為兒科同級結構化表格排版、升級版 ATC 反查、原檔 PDF 核對列，並全新推出處方與檢驗判讀工作台',
+        items: [
+          '全庫 3,142 成人藥重構為「💊 成人實證劑量對照表」、「🧪 肝腎功能、透析與特殊族群劑量調整表」與「⚠️ 禁忌症與成人安全警訊」白色圓角卡片，並於專論底部新增「📄 對內容有疑慮？直接開啟原檔 PDF 核對」原檔全文檢視與本機路徑複製列；同步移除卡片上的「(? 份文獻)」字樣。',
+          '升級 WHO ATC 反查（支援 Level 1–4 階層路徑、擴大至 ATC 3 碼大類、一鍵比較前 3 藥與專論內同類藥快選列）及上方病人參數列深度連動（自動亮綠標示符合當前病人 CrCl/透析/肝功能之劑量列並置頂顯示建議摘要）。',
+          '全新推出「🩺 處方審核與檢驗判讀工作台」：純瀏覽器端支援自由輸入及拖曳上傳 .txt / Word (.docx) / PDF，自動解析病人檢驗值與處方藥品，提供實證調整建議、交互作用掃描與可複製 SOAP 照會報告。'
+        ]
+      },
+      {
+        ver: '2026/12/24/22/55',
+        tag: '🔧 全量 Layout 模式重新擷取（零截斷）＋ 中／英／雙語即時切換',
+        title: '以 PDF Layout 模式重新擷取 6,086 份成人文獻解決雙欄少字問題，並新增繁體中文／英文／中英雙語三模式切換',
+        items: [
+          '針對 DynaMed 雙欄 Dose Adjustments 排版改用 extraction_mode="layout" 並擴大讀取頁數至 55 頁，完整補齊長專論後半段章節（如 Vancomycin 由 6 章節補齊至 13 完整章節），並精確保留行尾所有臨床劑量數字。',
+          '於藥品專論視窗、臨床指引視窗與 3 藥並排比較器全面新增「繁體中文版｜English 原文版｜中英雙語」即時切換按鈕，收錄總數提升至 3,142 種成人藥物（排除 541 份小兒檔案）。'
+        ]
+      },
       {
         ver: '2026/12/24/22/25',
         tag: '📖 全新上線：專業成人臨床藥典 (3,119 藥) ＋ 413 篇成人臨床指引庫',
