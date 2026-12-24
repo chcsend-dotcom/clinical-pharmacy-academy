@@ -91,10 +91,10 @@
   <!-- Navigation Tabs -->
   <nav class="nav-tabs" id="navTabs">
     <button class="nav-tab active" data-tab="formulary">📖 專業成人藥典＋ATC反查 <span class="tab-badge" id="badgeDrugs">載入中...</span></button>
-    <button class="nav-tab" data-tab="rxcheck">🩺 處方審核與檢驗判讀 <span class="tab-badge" style="background:#059669;color:#fff;">NEW</span></button>
+    <button class="nav-tab" data-tab="rxcheck">🩺 Medi-Span 級處方與檢驗判讀 <span class="tab-badge" style="background:#059669;color:#fff;">7大引擎</span></button>
     <button class="nav-tab" data-tab="compare">⚖️ 成人藥品並排比較器 <span class="tab-badge" id="badgeCompare">0 / 3</span></button>
     <button class="nav-tab" data-tab="topics">📚 成人臨床指引實證庫 <span class="tab-badge" id="badgeTopics">載入中...</span></button>
-    <button class="nav-tab" data-tab="calc">🧮 成人臨床劑量計算機</button>
+    <button class="nav-tab" data-tab="calc">🧮 MDCalc 級臨床計算機 <span class="tab-badge" style="background:#7c3aed;color:#fff;">22+</span></button>
   </nav>
 
   <!-- Main Workspace -->
@@ -199,6 +199,31 @@
         </div>
       </div>
 
+      <div class="card" style="margin-bottom:14px;background:var(--surface-alt);">
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="filter-bar" id="rxAllergyBar" style="margin-bottom:0;">
+            <span style="font-size:12px;font-weight:800;color:var(--danger);margin-right:4px;">🚨 藥物過敏史快選（交叉過敏篩檢）：</span>
+            <button class="filter-btn flag-danger" data-allergy="penicillin">Penicillin 盤尼西林</button>
+            <button class="filter-btn flag-danger" data-allergy="cephalosporin">Cephalosporin 頭孢菌素</button>
+            <button class="filter-btn flag-danger" data-allergy="sulfa">Sulfonamide 磺胺類</button>
+            <button class="filter-btn flag-danger" data-allergy="nsaid">NSAID / Aspirin</button>
+            <button class="filter-btn flag-danger" data-allergy="vancomycin">Vancomycin</button>
+            <button class="filter-btn flag-danger" data-allergy="fluoroquinolone">Fluoroquinolone</button>
+            <button class="filter-btn flag-danger" data-allergy="opioid">Opioid 類鴉片</button>
+          </div>
+          <div class="filter-bar" id="rxDiseaseBar" style="margin-bottom:0;">
+            <span style="font-size:12px;font-weight:800;color:var(--warn);margin-right:4px;">🏥 共病／疾病禁忌快選（Drug-Disease Screening）：</span>
+            <button class="filter-btn flag-warn" data-disease="hf">心衰竭 (HFrEF)</button>
+            <button class="filter-btn flag-warn" data-disease="asthma">氣喘 / COPD</button>
+            <button class="filter-btn flag-warn" data-disease="cirrhosis">肝硬化</button>
+            <button class="filter-btn flag-warn" data-disease="gib">消化性潰瘍 / 出血</button>
+            <button class="filter-btn flag-warn" data-disease="qtc">QTc 延長病史</button>
+            <button class="filter-btn flag-warn" data-disease="mg">重症肌無力 (MG)</button>
+            <button class="filter-btn flag-warn" data-disease="g6pd">G6PD 缺乏症</button>
+          </div>
+        </div>
+      </div>
+
       <div id="rxReportWrap"></div>
     </section>
 
@@ -238,10 +263,25 @@
       <div class="pagination-bar" id="topicPagination"></div>
     </section>
 
-    <!-- TAB 4: ADULT CLINICAL CALCULATORS -->
+    <!-- TAB 4: MDCALC-GRADE ADULT CLINICAL CALCULATORS -->
     <section id="tab-calc" class="tab-panel">
+      <div class="panel-toolbar" style="margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0;font-size:16.5px;color:var(--primary-dark);">🧮 MDCalc 級成人臨床計算機總庫（22 項實證公式・即時連動病人參數與成人藥典）</h2>
+          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">所有公式皆依國際原著與 MDCalc 標準精確驗算（含 R-Ratio 肝毒性評估、MELD 3.0、CHA₂DS₂-VASc、HAS-BLED、Naranjo ADR、4Ts HIT、ABG 五步等），計算結果直接串接本庫藥典與指引。</div>
+        </div>
+      </div>
+      <div class="filter-bar" id="mdcalcCatBar">
+        <button class="filter-btn active" data-ccat="all">全部計算機 (22)</button>
+        <button class="filter-btn" data-ccat="liver">🫀 肝膽與 DILI 肝毒性 (4)</button>
+        <button class="filter-btn" data-ccat="renal">🧪 腎臟・電解質・酸鹼 (6)</button>
+        <button class="filter-btn" data-ccat="cv">❤️ 心血管・抗凝・血栓 (5)</button>
+        <button class="filter-btn" data-ccat="id">🦠 感染・重症・燒燙傷 (4)</button>
+        <button class="filter-btn" data-ccat="pharm">💊 臨床藥學・ADR・換算 (3)</button>
+      </div>
       <div class="panel-toolbar">
-        <span style="font-size:13px;color:var(--text-muted);font-weight:600;">以下成人臨床藥學計算機即時連動上方病人參數列（年齡、性別、體重、身高、SCr）。</span>
+        <input id="mdcalcSearch" class="search-input" style="max-width:440px;" placeholder="🔍 搜尋計算機（如 R-Ratio, MELD, Child-Pugh, CHA2DS2, HAS-BLED, Naranjo, 4Ts, QTc, FENa, ABG, Opioid...）" />
+        <span id="mdcalcCountLabel" style="font-size:12.5px;color:var(--text-muted);font-weight:700;"></span>
       </div>
       <div class="grid-2" id="adultCalcGrid"></div>
     </section>
@@ -297,6 +337,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js" defer></script>
   <script src="assets/formulary.js"></script>
+  <script src="assets/mdcalc_suite.js"></script>
   <script src="assets/rx_reviewer.js"></script>
 </body>
 </html>
