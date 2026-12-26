@@ -603,23 +603,71 @@
     }
 
     function calcVancEngine() {
-      const wt = Math.max(30, Number(document.getElementById('v-wt').value) || 70);
-      const dose = Math.max(250, Number(document.getElementById('v-dose').value) || 1000);
-      const tau = Number(document.getElementById('v-tau').value) || 12;
-      const tinf = Math.max(0.5, Number(document.getElementById('v-tinf').value) || 1);
-      const c1 = Math.max(2, Number(document.getElementById('v-c1').value) || 28);
-      const t1 = Math.max(tinf + 0.5, Number(document.getElementById('v-t1').value) || 2.5);
-      const c2 = Math.max(1, Number(document.getElementById('v-c2').value) || 11);
-      const t2 = Math.max(t1 + 1, Number(document.getElementById('v-t2').value) || 11.5);
-      const mic = Number(document.getElementById('v-mic').value) || 1;
+      const readV = (id) => {
+        const raw = String(document.getElementById(id).value ?? '').trim();
+        if (raw === '') return null;
+        const n = Number(raw);
+        return Number.isFinite(n) ? n : null;
+      };
+      const wt = readV('v-wt');
+      const dose = readV('v-dose');
+      const tau = readV('v-tau');
+      const tinf = readV('v-tinf');
+      const c1 = readV('v-c1');
+      const t1 = readV('v-t1');
+      const c2 = readV('v-c2');
+      const t2 = readV('v-t2');
+      const mic = readV('v-mic');
 
-      // Loading dose (25-30 mg/kg TBW, capped 3000 mg; if obese >100kg use 20-25 mg/kg capped 3000 mg)
+      const clearAll = (msg) => {
+        document.getElementById('v-out-ke').textContent = '--';
+        document.getElementById('v-out-extrap').textContent = '--';
+        document.getElementById('v-out-auc').textContent = '--';
+        document.getElementById('v-out-auc').style.color = '';
+        document.getElementById('v-out-plan').innerHTML = `<div class="text-[var(--error)]">⚠️ ${msg}</div>`;
+      };
+
+      if (wt === null || wt <= 0) {
+        document.getElementById('v-out-load').textContent = '--';
+        clearAll('請輸入大於 0 的體重 (kg)。');
+        return;
+      }
+
+      // Loading dose (25-30 mg/kg TBW, capped 3000 mg; if obese >=100kg use 20-25 mg/kg capped 3000 mg)
       const factorLow = wt >= 100 ? 20 : 25;
       const factorHigh = wt >= 100 ? 25 : 30;
-      const ldLow = Math.min(3000, Math.round((wt * factorLow) / 250) * 250);
-      const ldHigh = Math.min(3000, Math.round((wt * factorHigh) / 250) * 250);
+      const ldLow = Math.min(3000, Math.max(500, Math.round((wt * factorLow) / 250) * 250));
+      const ldHigh = Math.min(3000, Math.max(ldLow, Math.round((wt * factorHigh) / 250) * 250));
       const minInfHr = Math.max(1, Math.ceil((ldHigh / 15) / 30) * 0.5);
-      document.getElementById('v-out-load').textContent = `${ldLow}–${ldHigh} mg（至少滴 ${minInfHr}h）`;
+      document.getElementById('v-out-load').textContent = ldLow === ldHigh
+        ? `${ldHigh} mg（達 3,000 mg 上限，至少滴 ${minInfHr}h）`
+        : `${ldLow}–${ldHigh} mg（至少滴 ${minInfHr}h）`;
+
+      if (dose === null || dose <= 0 || tau === null || tau <= 0 || tinf === null || tinf <= 0 ||
+          c1 === null || c1 <= 0 || t1 === null || t1 <= 0 || c2 === null || c2 <= 0 || t2 === null || t2 <= 0 || mic === null || mic <= 0) {
+        clearAll('所有劑量、時間、濃度與 MIC 欄位皆須輸入大於 0 的有效數值，已撤回 AUC 估算。');
+        return;
+      }
+      if (tinf >= tau) {
+        clearAll(`輸注時間 t_inf (${tinf} h) 須小於給藥間隔 τ (${tau} h)，已撤回 AUC 估算。`);
+        return;
+      }
+      if (t1 <= tinf) {
+        clearAll(`Peak 採樣時間 t₁ (${t1} h) 必須晚於輸注結束時間 t_inf (${tinf} h)（建議輸注結束後 1–2 小時分佈相完成後採血），已撤回 AUC 估算。`);
+        return;
+      }
+      if (t2 <= t1) {
+        clearAll(`Trough 採樣時間 t₂ (${t2} h) 必須晚於 Peak 採樣時間 t₁ (${t1} h)，不可自動平移時間，已撤回 AUC 估算。`);
+        return;
+      }
+      if (t2 > tau) {
+        clearAll(`雙點採血須落於同一給藥間隔內（t₂ = ${t2} h 超過給藥間隔 τ = ${tau} h），已撤回 AUC 估算與劑量調整建議。`);
+        return;
+      }
+      if (c1 <= c2) {
+        clearAll(`Peak 濃度 C₁ (${c1}) 必須大於 Trough 濃度 C₂ (${c2})，已撤回 AUC 估算。`);
+        return;
+      }
 
       const planLines = [];
       const curRate = dose / (tinf * 60);
@@ -627,18 +675,10 @@
         planLines.push(`<div class="text-[var(--error)]">🚨 <strong>輸注過快警示（${curRate.toFixed(1)} mg/min ＞ 15）</strong>：極易引發 Vancomycin Infusion Reaction（VIR）！請將輸注時間延長至至少 <strong>${Math.max(1, Math.ceil((dose / 15) / 30) * 0.5)} 小時</strong>（≤10–15 mg/min）！</div>`);
       }
 
-      if (c1 <= c2 || t2 <= t1) {
-        document.getElementById('v-out-ke').textContent = '數值異常（C₁ 須＞C₂）';
-        document.getElementById('v-out-extrap').textContent = '--';
-        document.getElementById('v-out-auc').textContent = '--';
-        document.getElementById('v-out-plan').innerHTML = '<div class="text-[var(--error)]">⚠️ 請確認 Peak C₁ 濃度大於 Trough C₂ 且 t₂ 大於 t₁！</div>';
-        return;
-      }
-
       const ke = Math.log(c1 / c2) / (t2 - t1);
       const halfLife = 0.693 / ke;
       const cmax = c1 / Math.exp(-ke * (t1 - tinf));
-      const cmin = c2 * Math.exp(-ke * Math.max(0, tau - t2));
+      const cmin = c2 * Math.exp(-ke * (tau - t2));
       const aucInf = tinf * (cmax + cmin) / 2;
       const aucElim = (cmax - cmin) / ke;
       const aucTau = aucInf + aucElim;
@@ -650,7 +690,7 @@
       document.getElementById('v-out-extrap').textContent = `${cmax.toFixed(1)} / ${cmin.toFixed(1)} μg/mL`;
 
       const aucEl = document.getElementById('v-out-auc');
-      aucEl.textContent = `${Math.round(auc24)} ｜ ${Math.round(aucMic)} mg·h/L`;
+      aucEl.textContent = `${Math.round(auc24)} mg·h/L ｜ AUC/MIC ${Math.round(aucMic)}`;
 
       const dailyDose = dose * (24 / tau);
       const targetDaily = Math.round((dailyDose * (500 / auc24)) / 250) * 250;

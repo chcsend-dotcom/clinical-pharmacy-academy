@@ -14,13 +14,13 @@
       <div class="flex items-center gap-2.5">
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center font-mono font-bold text-sm">Rx</div>
         <div>
-          <div class="font-bold text-sm sm:text-base leading-tight">臨床藥師手把手培訓學院 v2（52 大單一專題拆分深化版）</div>
-          <div class="text-xs text-[var(--muted-foreground)]">一病一模組・每科六階段手把手 ＋ 漸進病例 (20–24關) ＋ 雙軌分級題庫 (每科 ≥80–104 題附詳解)</div>
+          <div class="font-bold text-sm sm:text-base leading-tight">臨床藥師手把手培訓學院 v2（52 大臨床專題模組）</div>
+          <div class="text-xs text-[var(--muted-foreground)]">六階段手把手教學 ＋ 漸進病例 (20–24 關) ＋ 雙軌分級專科題庫（每個專題含 20–24 個病例關卡及 60–80 道專科題，附詳解）</div>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
         <a href="formulary.html" class="px-3 py-1 rounded-lg bg-[var(--primary)] text-white font-bold hover:opacity-90 transition no-underline">📖 專業成人藥典 (3,142)</a>
-        <a href="formulary.html?tab=topics" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] font-medium no-underline text-[var(--foreground)]">📚 成人指引庫 (413)</a>
+        <a href="formulary.html?tab=topics" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] font-medium no-underline text-[var(--foreground)]">📚 成人指引庫 (400)</a>
         <span id="overall-progress-badge" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono">總進度：0 / 52 科</span>
         <button type="button" onclick="openVersionModal()" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] font-medium">📋 歷次版本</button>
         <button type="button" onclick="openAnalyticsModal()" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] font-medium">📊 點擊統計 <span id="hdr-click-badge" class="font-mono text-[var(--primary)] font-bold"></span></button>
@@ -36,22 +36,22 @@
           <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] text-xs font-mono font-bold">
             BCCCP 重症 ＋ BCPS 一般臨床｜52 科全面支援 ✨點擊放大白話浮動詳解
           </div>
-          <h1 class="text-lg sm:text-xl font-bold tracking-tight">52 大獨立專題・4,215 題實戰題庫（錯題本＋隨機抽考＋詳解）</h1>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">52 大臨床專題・4,208 題實戰題庫（錯題本＋隨機抽考＋詳解）</h1>
           <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
-            不再把多個疾病硬塞在同一編號！每一個核心疾病／臨床主題獨立成一堂完整的六階段手把手課程，並配備 <strong>Stage 5 多位真實病人漸進演練（20–24 關）</strong> 與 <strong>Stage 6 大規模分級題庫（60–80 題＋分頁＋隨機 10 題模擬考＋錯題本重練）</strong>。
+            每個臨床專題獨立成一堂完整的六階段手把手課程，配備 <strong>Stage 5 多位真實病人漸進演練（20–24 關，共 1,048 關）</strong> 與 <strong>Stage 6 大規模分級題庫（60–80 題，共 3,160 題＋分頁＋隨機 10 題模擬考＋錯題本重練）</strong>。
           </p>
         </div>
         <div class="grid grid-cols-3 gap-2 text-xs shrink-0">
           <div class="px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-center">
             <div class="text-base font-bold font-mono text-[var(--primary)]">52</div>
-            <div class="text-[var(--muted-foreground)]">單一專題模組</div>
+            <div class="text-[var(--muted-foreground)]">臨床專題模組</div>
           </div>
           <div class="px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-center">
             <div class="text-base font-bold font-mono text-[var(--chart-2)]">1,048</div>
             <div class="text-[var(--muted-foreground)]">漸進病例關卡</div>
           </div>
           <div class="px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-center">
-            <div class="text-base font-bold font-mono text-[var(--success)]">3,167</div>
+            <div class="text-base font-bold font-mono text-[var(--success)]">3,160</div>
             <div class="text-[var(--muted-foreground)]">分級專科考題</div>
           </div>
         </div>
@@ -76,18 +76,18 @@
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div class="space-y-1.5 max-w-2xl">
           <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-xs font-mono font-bold">
-            NEW · 嚴格依據 6,086 份 DynaMed・UpToDate・Micromedex 成人實證文獻（完全排除小兒・Medi-Span 7 大引擎＋MDCalc 22 項計算機）
+            NEW · 嚴格依據 DynaMed・UpToDate・Micromedex 成人實證文獻（完全排除小兒・離線臨床判讀＋22 項臨床計算機）
           </div>
-          <h2 class="text-lg sm:text-xl font-bold tracking-tight">📖 專業成人臨床藥典 ＋ Medi-Span 級處方判讀 ＋ MDCalc 22 項計算機</h2>
+          <h2 class="text-lg sm:text-xl font-bold tracking-tight">📖 專業成人臨床藥典 ＋ 離線處方判讀 ＋ 22 項實證計算機</h2>
           <p class="text-xs sm:text-sm text-white/90 leading-relaxed">
-            收錄 <strong>3,142 種成人藥物專論</strong>與 <strong>413 篇成人指引</strong>，100% 純繁體中文／英文／雙語對照切換，配備即時病人參數劑量列連動、<strong>Medi-Span 7 大臨床決策引擎（支援自由輸入＋TXT/Word/PDF 上傳）</strong>與 <strong>22 項 MDCalc 級實證計算機（含 R-Ratio 肝毒性、MELD 3.0、Naranjo ADR）</strong>。
+            收錄 <strong>3,142 種成人藥物摘要</strong>與 <strong>400 篇去重成人指引摘要</strong>，純離線本機運作（不外傳任何病人資料或原文至第三方 API），配備嚴格分軌之病人參數劑量比對、<strong>處方與檢驗判讀引擎（支援自由輸入＋TXT/Word/PDF 上傳）</strong>與 <strong>22 項臨床實證計算機（含 R-Ratio 肝毒性、MELD 3.0、Naranjo ADR）</strong>。
           </p>
         </div>
         <div class="flex flex-wrap gap-2 shrink-0">
           <a href="formulary.html" class="px-4 py-2.5 rounded-lg bg-white text-[#1d4ed8] font-bold text-xs sm:text-sm hover:bg-blue-50 transition no-underline shadow">📖 開啟專業成人藥典 →</a>
           <a href="formulary.html?tab=rxcheck" class="px-3.5 py-2.5 rounded-lg bg-emerald-500 text-white font-bold text-xs sm:text-sm hover:bg-emerald-600 transition no-underline shadow">🩺 處方與檢驗判讀</a>
           <a href="formulary.html?tab=compare" class="px-3.5 py-2.5 rounded-lg bg-white/15 border border-white/30 text-white font-bold text-xs sm:text-sm hover:bg-white/25 transition no-underline">⚖️ 3藥並排比較器</a>
-          <a href="formulary.html?tab=topics" class="px-3.5 py-2.5 rounded-lg bg-white/15 border border-white/30 text-white font-bold text-xs sm:text-sm hover:bg-white/25 transition no-underline">📚 413 篇成人指引庫</a>
+          <a href="formulary.html?tab=topics" class="px-3.5 py-2.5 rounded-lg bg-white/15 border border-white/30 text-white font-bold text-xs sm:text-sm hover:bg-white/25 transition no-underline">📚 400 篇成人指引庫</a>
         </div>
       </div>
     </section>
@@ -172,7 +172,8 @@
         const raw = window.localStorage.getItem('cpa2_mod_' + id);
         if (!raw) return { stages: 0, answered: 0 };
         const d = JSON.parse(raw);
-        return { stages: (d.stages || []).length, answered: Object.keys(d.quizAns || {}).length };
+        const doneArr = Array.isArray(d.completedStages) ? d.completedStages : [];
+        return { stages: doneArr.length, answered: Object.keys(d.quizAns || {}).length };
       } catch (e) { return { stages: 0, answered: 0 }; }
     }
 
@@ -218,6 +219,32 @@
 
     // ==================== VERSION CHANGELOG (YYYY/MM/DD/HH/MM) ====================
     const versionHistory = [
+      {
+        ver: '2026/12/26/06/45',
+        tag: '🛡️ Codex 第二輪深度覆核修補（V2-A / V2-B / V2-C / V2-D 全面驗收）',
+        title: '修補 8 科課程互動計算器高風險輸出、翻譯正負號/否定句/繁簡詞組、22 項計算卡邊界與 12 科詳解轉義殘碼',
+        items: [
+          'V2-A 課程工具 P0 隔離：M26 雙點 AUC 嚴格驗證同一區間與採血順序（禁止 Math.max 平移時間）；M30 Vancomycin LD 封頂 3,000 mg / 維持 2,000 mg；M40 移除 TBSA=0→40% 與 8h→7.5h 代入且過期不追趕；M45 Fentanyl 貼片禁忌／空白完全撤回劑量與救援計畫；M46 HCQ 依未四捨五入 7 日上限驗證錠劑總量；M49 兒童 Amoxicillin 封頂後重算實際日量；M50 改採精確整數運算消除 NNT/NNH 浮點誤差（CER/EER 15/10→20、3/1→50、3/4→100）並修正 2×2 零分母「無法估計」與清零重置；M51 BZRA 空白/0 不再補 0.05。',
+          'V2-B 翻譯與斷句強化：splitClinicalPoints 保留 -140 等行首負號與短標頭；highlightClinicalText 否定詞安全化（not contraindicated / not preferred / 非首選不再局部著色）；依 Review-v2 校訂 22 條備援詞彙與 37 組繁簡轉換（修復機制/控制/限制/抑制/干擾/復發/頭髮並保留關係/製劑/乾燥）；排除一般詞 OVERMASK 並升級快取至 cpa_zh_cache_v8。',
+          'V2-C 22 張計算卡精修：R-Ratio 正常組（R=1）不直接標為肝損傷；4Ts 補齊最低血小板 10–19×10⁹/L 與未填不預設 0；Parkland 同步 ABA 2 mL/4 mL、已過時間與已給量；Opioid MME 對齊 CDC 2022 係數（Hydromorphone PO×5、Tramadol PO×0.2）並明示不可替代癌痛輪換；校正血鈉並呈 Katz/Hillier FWD。',
+          'V2-D 學院進度與 1,150 處殘碼修復：shared.js 分離 visitedStages 與 completedStages，逐項保存 SOP 核取並在取消勾選時即時重算 sopDone；修復 12 科 307 則放大詳解之 1,150 處轉義殘碼與雙重編碼。'
+        ]
+      },
+      {
+        ver: '2026/12/26/06/30',
+        tag: '🛡️ Codex 全站安全、資料正確性與隱私強化版（P0 / P1 / P2 全面修補）',
+        title: '修補藥品 ID 碰撞、禁用途徑隔離、處方離線判讀與 22 項計算機邊界，並統一 52 科題庫格式與精準口徑',
+        items: [
+          'P0-01 藥典主鍵唯一化：3,142 種成人藥品建立全域唯一 ID（消除 99 組同 ID 覆蓋，如 Citric acid 與複方分離），載入專論時嚴格比對 id/shard/name，異常時攔截顯示提示。',
+          'P0-02 正向途徑與禁用途徑分離：自動隔離 208 筆「not for ophthalmic/vaginal/oral use」為明確禁用途徑（如 Abametapir 僅保留 Topical），統一途徑標準詞（Nasal 併入 Intranasal）並改為精確篩選。',
+          'P0-03 處方判讀引擎重構：嚴格分離檢驗值與藥品（不再誤將 Albumin 2.7 當成藥品）、複方遮罩避免拆成多筆、新增否定句判斷（無肝硬化/未透析/未懷孕）、保留同藥多筆醫囑與獨立療程、缺漏必填參數時不靜默假設 70 kg、全頁 PDF 讀取且絕不外傳第三方 API。',
+          'P0-04 腎肝透析分軌比對：CrCl 僅比對 mL/min、eGFR/GFR 僅比對 mL/min/1.73 m²，嚴格區分 < 與 ≤ 邊界及 HD/PD/CRRT/PIRRT 與 Child-Pugh A/B/C，符合列全部呈現不截斷。',
+          'P0-05/P1-08 語料與指引淨化：413 篇指引去重為 400 篇（保留別名與多分類）、隔離 T109 亂碼表格、修復數值斷裂（Clonidine 0.025 mg、Daclatasvir Y93. 60 mg）、移除 NOATC- 假字首與 120 筆字形亂碼。',
+          'P0-06 22 項計算機邊界強化：全面移除空白自動補預設值（R-Ratio、MELD 3.0、FIB-4、FENa、Osmolar Gap、Phenytoin）、CHA₂DS₂-VA 改單選年齡、Vancomycin 負荷上下限雙鎖 3,000 mg、Parkland TBSA=0 與 Pump dose=0 歸零、切換分類保留輸入。',
+          'P1-07 隱私與合規：全面移除外部線上翻譯 API 外呼與本機 C:\\Users 磁碟路徑，改為本機離線雙語提示與英文擷取段落核對（誠實標示 PDF/DOCX）。',
+          'P1-09 / P2-10 學院與介面精修：52 科題庫精準對齊為 4,208 題（1,048 關卡＋3,160 考題）、統一 A–D 選項前綴（保護 A. baumannii 等菌名）與 **粗體** 渲染、行動版 390px 零橫向溢位與 URL ?tab= 狀態同步。'
+        ]
+      },
       {
         ver: '2026/12/25/01/22',
         tag: '🎯 全庫 3,142 英文藥名自動保護 ＋ 英文病名保留 ＋ 清除尾端文獻編號與誤譯',

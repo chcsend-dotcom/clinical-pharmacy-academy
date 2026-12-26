@@ -539,9 +539,18 @@
     function calcOpioid() {
       const fromKey = document.getElementById('op-from').value;
       const toKey = document.getElementById('op-to').value;
-      const dose = Math.max(0.5, Number(document.getElementById('op-dose').value) || 60);
+      const rawDose = String(document.getElementById('op-dose').value ?? '').trim();
+      const dose = rawDose === '' ? null : Number(rawDose);
       const redPct = Number(document.getElementById('op-red').value) || 0;
       const renal = document.getElementById('op-renal').value;
+
+      if (dose === null || !Number.isFinite(dose) || dose <= 0) {
+        document.getElementById('op-out-ome').textContent = '--';
+        document.getElementById('op-out-target').textContent = '--（請輸入大於 0 的現行每日劑量）';
+        document.getElementById('op-out-btp').textContent = '--';
+        document.getElementById('op-out-alert').innerHTML = '<strong class="text-[var(--error)]">⚠️ 請輸入大於 0 的現行 Opioid 每日總劑量，空白或 0 不會產生換藥計畫。</strong>';
+        return;
+      }
 
       const f = OP_META[fromKey];
       const t = OP_META[toKey];
@@ -554,25 +563,29 @@
       document.getElementById('op-out-ome').textContent =
         `OME ≈ ${Math.round(ome)} mg/day｜100% 等效目標 ≈ ${fmt(rawTarget)} ${t.unit}`;
 
-      if (t.isPatch) {
-        const roundedPatch = Math.max(12, Math.round(safeTarget / 12.5) * 12.5);
+      const blockedPatch = t.isPatch && (ome < 60 || safeTarget < 12);
+      const blockedRenalMorphine = renal === 'ckd' && t.isMorphine;
+
+      if (blockedPatch || blockedRenalMorphine) {
+        document.getElementById('op-out-target').textContent = blockedPatch
+          ? '⛔ 禁忌／未達耐受門檻：不可啟用 Fentanyl 貼片（已撤回劑量計畫）'
+          : '⛔ 重度腎衰避免轉換為 Morphine（已撤回劑量計畫）';
+        document.getElementById('op-out-btp').textContent = '—（禁忌或低於安全換算範圍，不提供救援劑量計畫）';
+      } else if (t.isPatch) {
+        const roundedPatch = Math.round(safeTarget / 12.5) * 12.5;
         const dispPatch = roundedPatch === 12.5 ? '12 mcg/hr' : `${Math.round(roundedPatch)} mcg/hr`;
         document.getElementById('op-out-target').textContent =
-          `減量 ${redPct}% 後 ≈ ${fmt(safeTarget)} mcg/hr → 實務貼片選 ${dispPatch} q72h`;
+          `減量 ${redPct}% 後 ≈ ${fmt(safeTarget)} mcg/hr → 實務貼片參考 ${dispPatch} q72h（須確認已達 Opioid 耐受 ≥1 週）`;
+        const btpOmeLow = Math.round(ome * (1 - redPct / 100) * 0.10);
+        const btpOmeHigh = Math.round(ome * (1 - redPct / 100) * 0.20);
+        document.getElementById('op-out-btp').textContent = renal === 'ckd'
+          ? `⚠️ CKD 救援藥避用 Morphine：改評估速放 Hydromorphone PO ${fmt(btpOmeLow * 0.25)}–${fmt(btpOmeHigh * 0.25)} mg 或 IV Fentanyl（貼片不可當突發痛用！）`
+          : `速放口服 Morphine ${btpOmeLow}–${btpOmeHigh} mg q1–2h PRN（貼片不可當突發痛用！）`;
       } else {
         const q4 = safeTarget / 6;
         const q12 = safeTarget / 2;
         document.getElementById('op-out-target').textContent =
           `減量 ${redPct}% 後 ≈ ${fmt(safeTarget)} ${t.unit}（控釋約 ${fmt(q12)} q12h / 速放約 ${fmt(q4)} q4h）`;
-      }
-
-      // Breakthrough dose = 10-20% of 24h target (if patch, express in oral Morphine or Hydromorphone PO)
-      if (t.isPatch) {
-        const btpOmeLow = Math.round(ome * (1 - redPct / 100) * 0.10);
-        const btpOmeHigh = Math.round(ome * (1 - redPct / 100) * 0.20);
-        document.getElementById('op-out-btp').textContent =
-          `速放口服 Morphine ${Math.max(5, btpOmeLow)}–${Math.max(10, btpOmeHigh)} mg q1–2h PRN（貼片不可當突發痛用！）`;
-      } else {
         const btpLow = safeTarget * 0.10;
         const btpHigh = safeTarget * 0.20;
         document.getElementById('op-out-btp').textContent =
@@ -582,10 +595,10 @@
       // Alerts
       const notes = [];
       if (renal === 'ckd' && t.isMorphine) {
-        notes.push('<strong class="text-[var(--error)]">🚨 腎衰竭紅燈警示：eGFR ＜ 30 應避免轉換為 Morphine！</strong>M3G/M6G 活性代謝物蓄積會引發肌陣攣、譫妄與延遲呼吸抑制，建議改選 <strong>Fentanyl</strong> 或減量 <strong>Hydromorphone</strong>！');
+        notes.push('<strong class="text-[var(--error)]">🚨 腎衰竭紅燈警示：eGFR ＜ 30 應避免轉換為 Morphine！</strong>M3G/M6G 活性代謝物蓄積會引發肌陣攣、譫妄與延遲呼吸抑制，建議改選 <strong>Fentanyl</strong> 或減量 <strong>Hydromorphone</strong>（救援藥亦須避開 Morphine）！');
       }
-      if (t.isPatch && ome < 60) {
-        notes.push('<strong class="text-[var(--error)]">🚨 Fentanyl 貼片禁忌警示：目前 OME ＜ 60 mg/day（未達 Opioid 耐受門檻）！</strong>不可啟用 Fentanyl 貼片，以免引發致命呼吸抑制！');
+      if (t.isPatch && (ome < 60 || safeTarget < 12)) {
+        notes.push('<strong class="text-[var(--error)]">🚨 Fentanyl 貼片禁忌警示：目前 OME ＜ 60 mg/day（或減量後低於 12 mcg/hr 安全起跳門檻），未達 Opioid 耐受條件（需 ≥60 mg OME/day 連續 ≥1 週）！</strong>不可啟用 Fentanyl 貼片，以免引發致命呼吸抑制！');
       }
       if (fromKey !== toKey && !(fromKey.startsWith('morphine') && toKey.startsWith('morphine')) && !(fromKey.startsWith('hydromorphone') && toKey.startsWith('hydromorphone')) && redPct === 0) {
         notes.push('<strong class="text-[var(--warning)]">⚠️ 提醒：跨藥種 Opioid 輪換未設定交叉耐受減量！</strong>NCCN 指引建議至少調降 25–50% 再以突破痛救援滴定。');

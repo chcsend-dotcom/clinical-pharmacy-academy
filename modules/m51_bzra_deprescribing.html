@@ -737,12 +737,21 @@
 
     function calcBzraTaper() {
       const drugKey = document.getElementById('bzra-drug').value;
-      const dose = Math.max(0.05, Number(document.getElementById('bzra-dose').value) || 0);
+      const rawDose = String(document.getElementById('bzra-dose').value ?? '').trim();
+      const dose = rawDose === '' ? null : Number(rawDose);
       const freq = document.getElementById('bzra-freq').value;
       const dur = document.getElementById('bzra-dur').value;
       const elderly = document.getElementById('bzra-elderly').checked;
       const opioid = document.getElementById('bzra-opioid').checked;
       const d = BZRA_DB[drugKey];
+
+      if (dose === null || !Number.isFinite(dose) || dose <= 0) {
+        document.getElementById('out-vadod').textContent = '--';
+        document.getElementById('out-ashton').textContent = '--';
+        document.getElementById('out-risk-box').innerHTML = '<div class="text-[var(--error)] font-bold">⚠️ 請輸入大於 0 的現行每日劑量 (mg)，空白、0 或負值不會產生等效換算與減量療程。</div>';
+        document.getElementById('out-plan-box').innerHTML = '';
+        return;
+      }
 
       const eqVadod = (dose / d.vadod) * 10;
       const eqAshton = (dose / d.ashton) * 10;

@@ -557,39 +557,58 @@
     }
 
     function calcTrial() {
-      const cerPct = Math.max(0.01, Math.min(100, Number(document.getElementById('st-cer').value) || 0.01));
-      const eerPct = Math.max(0.01, Math.min(100, Number(document.getElementById('st-eer').value) || 0.01));
-      const cer = cerPct / 100;
-      const eer = eerPct / 100;
-      const rr = eer / cer;
+      const readS = (id) => {
+        const raw = String(document.getElementById(id).value ?? '').trim();
+        if (raw === '') return null;
+        const n = Number(raw);
+        return Number.isFinite(n) ? n : null;
+      };
+      const cerPct = readS('st-cer');
+      const eerPct = readS('st-eer');
+      if (cerPct === null || eerPct === null || cerPct < 0 || cerPct > 100 || eerPct < 0 || eerPct > 100) {
+        document.getElementById('st-out-rr').textContent = '--';
+        document.getElementById('st-out-rrr').textContent = '--';
+        document.getElementById('st-out-arr').textContent = '--';
+        document.getElementById('st-out-nnt').textContent = '--';
+        document.getElementById('st-out-note').innerHTML = '<strong class="text-[var(--error)]">⚠️ 請輸入 0 至 100% 之間的有效 CER 與 EER。</strong>';
+        return;
+      }
 
-      document.getElementById('st-out-rr').textContent = rr.toFixed(2);
+      // Exact scaled integer arithmetic (prevents IEEE 754 drift like 15%-10%=4.9999999% -> NNT 21!)
+      const SCALE = 1000000;
+      const cerInt = Math.round(cerPct * SCALE);
+      const eerInt = Math.round(eerPct * SCALE);
+      const diffInt = Math.abs(cerInt - eerInt);
+      const hundredScaled = 100 * SCALE;
 
-      if (eer < cer) {
-        const arr = cer - eer;
-        const rrr = arr / cer;
-        const nntRaw = 1 / arr;
-        const nnt = Math.ceil(nntRaw);
+      const rr = cerInt > 0 ? (eerInt / cerInt) : null;
+      document.getElementById('st-out-rr').textContent = rr !== null ? rr.toFixed(2) : '無法估計';
+
+      if (eerInt < cerInt) {
+        const arrPct = diffInt / SCALE;
+        const rrrPct = cerInt > 0 ? (diffInt / cerInt) * 100 : null;
+        const nntRaw = hundredScaled / diffInt;
+        const nnt = Math.floor((hundredScaled + diffInt - 1) / diffInt); // exact integer ceil!
         document.getElementById('st-lbl-rel').textContent = 'RRR (相對降低)';
         document.getElementById('st-lbl-abs').textContent = 'ARR (絕對降低)';
         document.getElementById('st-lbl-nn').textContent = 'NNT (進位)';
-        document.getElementById('st-out-rrr').textContent = (rrr * 100).toFixed(1) + '%';
-        document.getElementById('st-out-arr').textContent = (arr * 100).toFixed(2) + '%';
+        document.getElementById('st-out-rrr').textContent = rrrPct !== null ? rrrPct.toFixed(1) + '%' : '無法估計';
+        document.getElementById('st-out-arr').textContent = arrPct.toFixed(2) + '%';
         document.getElementById('st-out-nnt').textContent = nnt + ' 人';
-        const trapWarn = (rrr >= 0.20 && arr <= 0.015)
-          ? '<strong class="text-[var(--error)]">🚨 行銷話術警訊：</strong>RRR 看似高達 ' + (rrr * 100).toFixed(1) + '%，但因基準風險低，實際 ARR 僅 ' + (arr * 100).toFixed(2) + '%，需治療 <strong>' + nnt + ' 人</strong>才多救 1 人（原始 ' + nntRaw.toFixed(1) + ' 無條件進位）！'
+        const trapWarn = (rrrPct !== null && rrrPct >= 20 && arrPct <= 1.5)
+          ? '<strong class="text-[var(--error)]">🚨 行銷話術警訊：</strong>RRR 看似高達 ' + rrrPct.toFixed(1) + '%，但因基準風險低，實際 ARR 僅 ' + arrPct.toFixed(2) + '%，需治療 <strong>' + nnt + ' 人</strong>才多救 1 人（原始 ' + nntRaw.toFixed(1) + ' 無條件進位）！'
           : '<strong class="text-[var(--success)]">✅ 保護效益解讀：</strong>平均需治療 <strong>' + nnt + ' 位</strong>病人（原始 ' + nntRaw.toFixed(1) + ' 無條件進位）可額外預防 1 件臨床事件發生。';
         document.getElementById('st-out-note').innerHTML = trapWarn;
-      } else if (eer > cer) {
-        const ari = eer - cer;
-        const rri = ari / cer;
-        const nnhRaw = 1 / ari;
-        const nnh = Math.max(1, Math.floor(nnhRaw));
+      } else if (eerInt > cerInt) {
+        const ariPct = diffInt / SCALE;
+        const rriPct = cerInt > 0 ? (diffInt / cerInt) * 100 : null;
+        const nnhRaw = hundredScaled / diffInt;
+        const nnh = Math.max(1, Math.floor(hundredScaled / diffInt)); // exact integer floor!
         document.getElementById('st-lbl-rel').textContent = 'RRI (相對增加)';
         document.getElementById('st-lbl-abs').textContent = 'ARI (絕對增加)';
         document.getElementById('st-lbl-nn').textContent = 'NNH (捨去)';
-        document.getElementById('st-out-rrr').textContent = '+' + (rri * 100).toFixed(1) + '%';
-        document.getElementById('st-out-arr').textContent = '+' + (ari * 100).toFixed(2) + '%';
+        document.getElementById('st-out-rrr').textContent = rriPct !== null ? '+' + rriPct.toFixed(1) + '%' : '無法估計（CER = 0%）';
+        document.getElementById('st-out-arr').textContent = '+' + ariPct.toFixed(2) + '%';
         document.getElementById('st-out-nnt').textContent = nnh + ' 人';
         document.getElementById('st-out-note').innerHTML =
           '<strong class="text-[var(--error)]">⚠️ 傷害風險解讀：</strong>試驗組事件率高於對照組！每治療 <strong>' + nnh + ' 位</strong>病人（原始 ' + nnhRaw.toFixed(1) + ' 保守無條件捨去）就會額外造成 1 件不良事件。';
@@ -597,10 +616,10 @@
         document.getElementById('st-lbl-rel').textContent = 'RRR';
         document.getElementById('st-lbl-abs').textContent = 'ARR';
         document.getElementById('st-lbl-nn').textContent = 'NNT';
-        document.getElementById('st-out-rrr').textContent = '0.0%';
+        document.getElementById('st-out-rrr').textContent = cerInt > 0 ? '0.0%' : '無法估計';
         document.getElementById('st-out-arr').textContent = '0.00%';
         document.getElementById('st-out-nnt').textContent = '∞';
-        document.getElementById('st-out-note').innerHTML = '兩組事件率完全相同（ARR = 0，RR = 1.00），無任何保護或傷害差異。';
+        document.getElementById('st-out-note').innerHTML = '兩組事件率完全相同（ARR = 0），無保護或傷害差異。';
       }
     }
     calcTrial();
@@ -621,33 +640,62 @@
     }
 
     function calcDiag() {
-      const tp = Math.max(0, Number(document.getElementById('dg-tp').value) || 0);
-      const fp = Math.max(0, Number(document.getElementById('dg-fp').value) || 0);
-      const fn = Math.max(0, Number(document.getElementById('dg-fn').value) || 0);
-      const tn = Math.max(0, Number(document.getElementById('dg-tn').value) || 0);
-      const total = tp + fp + fn + tn;
-      if (total === 0) return;
+      const readD = (id) => {
+        const raw = String(document.getElementById(id).value ?? '').trim();
+        if (raw === '') return 0;
+        const n = Number(raw);
+        return Number.isFinite(n) && n >= 0 ? n : null;
+      };
+      const tp = readD('dg-tp');
+      const fp = readD('dg-fp');
+      const fn = readD('dg-fn');
+      const tn = readD('dg-tn');
 
-      const sens = (tp + fn) ? tp / (tp + fn) : 0;
-      const spec = (tn + fp) ? tn / (tn + fp) : 0;
-      const ppv  = (tp + fp) ? tp / (tp + fp) : 0;
-      const npv  = (tn + fn) ? tn / (tn + fn) : 0;
+      const clearDiag = (msg) => {
+        document.getElementById('dg-out-sens').textContent = '--';
+        document.getElementById('dg-out-spec').textContent = '--';
+        document.getElementById('dg-out-prev').textContent = '--';
+        document.getElementById('dg-out-ppv').textContent  = '--';
+        document.getElementById('dg-out-npv').textContent  = '--';
+        document.getElementById('dg-out-lr').textContent   = '--';
+        document.getElementById('dg-out-note').innerHTML   = msg;
+      };
+
+      if (tp === null || fp === null || fn === null || tn === null) {
+        clearDiag('<strong class="text-[var(--error)]">⚠️ 2×2 格數不可為負數或無效字元。</strong>');
+        return;
+      }
+      const total = tp + fp + fn + tn;
+      if (total === 0) {
+        clearDiag('請輸入至少一筆有效樣本（TP + FP + FN + TN > 0），已清除舊結果。');
+        return;
+      }
+
+      const sens = (tp + fn) > 0 ? tp / (tp + fn) : null;
+      const spec = (tn + fp) > 0 ? tn / (tn + fp) : null;
+      const ppv  = (tp + fp) > 0 ? tp / (tp + fp) : null;
+      const npv  = (tn + fn) > 0 ? tn / (tn + fn) : null;
       const prev = (tp + fn) / total;
       const acc  = (tp + tn) / total;
-      const lrPos = (1 - spec) > 0 ? (sens / (1 - spec)) : Infinity;
-      const lrNeg = spec > 0 ? ((1 - sens) / spec) : Infinity;
+      const lrPos = (sens !== null && spec !== null && (1 - spec) > 0) ? (sens / (1 - spec)) : null;
+      const lrNeg = (sens !== null && spec !== null && spec > 0) ? ((1 - sens) / spec) : null;
 
-      document.getElementById('dg-out-sens').textContent = (sens * 100).toFixed(1) + '%';
-      document.getElementById('dg-out-spec').textContent = (spec * 100).toFixed(1) + '%';
+      const fmtPct = (v) => v === null ? '無法估計' : (v * 100).toFixed(1) + '%';
+      document.getElementById('dg-out-sens').textContent = fmtPct(sens);
+      document.getElementById('dg-out-spec').textContent = fmtPct(spec);
       document.getElementById('dg-out-prev').textContent = (prev * 100).toFixed(1) + '%';
-      document.getElementById('dg-out-ppv').textContent  = (ppv * 100).toFixed(1) + '%';
-      document.getElementById('dg-out-npv').textContent  = (npv * 100).toFixed(1) + '%';
-      document.getElementById('dg-out-lr').textContent   = (isFinite(lrPos) ? lrPos.toFixed(2) : '∞') + ' / ' + (isFinite(lrNeg) ? lrNeg.toFixed(2) : '∞');
+      document.getElementById('dg-out-ppv').textContent  = fmtPct(ppv);
+      document.getElementById('dg-out-npv').textContent  = fmtPct(npv);
+      document.getElementById('dg-out-lr').textContent   = (lrPos !== null ? lrPos.toFixed(2) : '無法估計') + ' / ' + (lrNeg !== null ? lrNeg.toFixed(2) : '無法估計');
 
       let msg = `整體準確度 ${(acc * 100).toFixed(1)}%（N=${total}）。`;
-      if (sens >= 0.90) msg += ` <strong class="text-[var(--success)]">SnNout 達標：</strong>高敏感度適合「篩檢」，陰性可強力排除疾病（LR− = ${lrNeg.toFixed(2)}）！`;
-      if (spec >= 0.90) msg += ` <strong class="text-[var(--primary)]">SpPin 達標：</strong>高特異度適合「確診」，陽性強烈支持有病（LR+ = ${isFinite(lrPos) ? lrPos.toFixed(1) : '∞'}）！`;
-      if (prev <= 0.10 && ppv < 0.50) msg += ` <strong class="text-[var(--warning)]">盛行率效應：</strong>低盛行率（${(prev * 100).toFixed(1)}%）使偽陽性大增，PPV 驟降至 ${(ppv * 100).toFixed(1)}%！`;
+      if (sens === null || spec === null || ppv === null || npv === null) {
+        msg += ' <strong class="text-[var(--warning)]">⚠️ 部分分母為 0：</strong>對應之敏感度、特異度、PPV/NPV 或似然比無法估計，不應做出確診或排除推論。';
+      } else {
+        if (sens >= 0.90 && lrNeg !== null) msg += ` <strong class="text-[var(--success)]">SnNout 達標：</strong>高敏感度適合「篩檢」，陰性有助排除疾病（LR− = ${lrNeg.toFixed(2)}）！`;
+        if (spec >= 0.90 && lrPos !== null) msg += ` <strong class="text-[var(--primary)]">SpPin 達標：</strong>高特異度適合「確診」，陽性支持有病（LR+ = ${lrPos.toFixed(1)}）！`;
+        if (prev <= 0.10 && ppv < 0.50) msg += ` <strong class="text-[var(--warning)]">盛行率效應：</strong>低盛行率（${(prev * 100).toFixed(1)}%）使偽陽性大增，PPV 驟降至 ${(ppv * 100).toFixed(1)}%！`;
+      }
       document.getElementById('dg-out-note').innerHTML = msg;
     }
     calcDiag();

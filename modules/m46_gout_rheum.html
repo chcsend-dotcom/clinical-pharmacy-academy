@@ -484,12 +484,25 @@
     }
 
     function calcRheum() {
-      const wt = Math.max(25, Number(document.getElementById('rh-wt').value) || 60);
-      const egfr = Math.max(5, Number(document.getElementById('rh-egfr').value) || 60);
+      const readR = (id) => {
+        const raw = String(document.getElementById(id).value ?? '').trim();
+        if (raw === '') return null;
+        const n = Number(raw);
+        return Number.isFinite(n) ? n : null;
+      };
+      const wt = readR('rh-wt');
+      const egfr = readR('rh-egfr');
       const tophi = document.getElementById('rh-tophi').value === 'yes';
       const hla = document.getElementById('rh-hla').value;
       const ddi = document.getElementById('rh-ddi').value === 'yes';
       const cvd = document.getElementById('rh-cvd').value === 'yes';
+
+      if (wt === null || wt <= 0 || egfr === null || egfr <= 0) {
+        document.getElementById('rh-out-ult').innerHTML = '⚠️ 請輸入大於 0 的體重 (kg) 與 eGFR (mL/min/1.73 m²)。';
+        document.getElementById('rh-out-acute').innerHTML = '--';
+        document.getElementById('rh-out-hcq').innerHTML = '--';
+        return;
+      }
 
       const uaGoal = tophi ? '＜ 5.0 mg/dL（痛風石嚴格達標）' : '＜ 6.0 mg/dL（標準達標）';
 
@@ -521,17 +534,29 @@
       }
       document.getElementById('rh-out-acute').innerHTML = acuteHtml;
 
-      // 3. SLE HCQ <= 5 mg/kg/day
-      const hcqMaxRaw = wt * 5;
-      const hcqCap = Math.min(400, Math.round(hcqMaxRaw));
+      // 3. SLE HCQ <= 5 mg/kg/day (strict unrounded 7-day cap verification; NEVER exceed 7-day ceiling!)
+      const hcqMaxDailyRaw = Math.min(400, wt * 5);
+      const hcqMaxWeekly = hcqMaxDailyRaw * 7; // unrounded exact 7-day ceiling (e.g. 60 kg -> 2100 mg/wk, 30 kg -> 1050 mg/wk)
+      const maxTabsPerWeek = Math.floor(hcqMaxWeekly / 200); // exact integer 200 mg tablets/week <= hcqMaxWeekly
+      const actualWeekly = maxTabsPerWeek * 200;
+      const avgDaily = actualWeekly / 7;
       let regimen = '';
-      if (hcqCap >= 400) regimen = '200 mg BID（400 mg/day）安全達上限';
-      else if (hcqCap >= 300) regimen = `不可開 400 mg QD！建議 200 mg 與 400 mg 隔日交錯（平均 300 mg/day）或週 5 天 400 / 2 天 200`;
-      else if (hcqCap >= 200) regimen = `不可開 400 mg QD！建議 200 mg QD（若需微調可週 5–6 天 200 mg）`;
-      else regimen = `建議每週分日總量不超過 ${hcqCap * 7} mg（約週 5–6 顆 200 mg）`;
+      if (maxTabsPerWeek >= 14) {
+        regimen = `200 mg BID（每日 400 mg，每週 14 顆 = 2,800 mg/週）`;
+      } else if (maxTabsPerWeek >= 7) {
+        const days400 = maxTabsPerWeek - 7;
+        const days200 = 7 - days400;
+        regimen = days400 === 0
+          ? `200 mg QD（每週 7 顆 = 1,400 mg/週，平均 200.0 mg/day）`
+          : `每週 ${days400} 天 400 mg ＋ ${days200} 天 200 mg（共 ${maxTabsPerWeek} 顆 = ${actualWeekly.toLocaleString()} mg/週 ≤ ${Math.floor(hcqMaxWeekly).toLocaleString()} mg/週，平均 ${avgDaily.toFixed(1)} mg/day）`;
+      } else if (maxTabsPerWeek >= 1) {
+        regimen = `每週 ${maxTabsPerWeek} 天 200 mg（共 ${maxTabsPerWeek} 顆 = ${actualWeekly.toLocaleString()} mg/週 ≤ ${Math.floor(hcqMaxWeekly).toLocaleString()} mg/週，平均 ${avgDaily.toFixed(1)} mg/day；其餘天數停藥）`;
+      } else {
+        regimen = `體重過輕不適用成人 200 mg 錠劑標準方案，請依專科核對體重與劑型。`;
+      }
 
       document.getElementById('rh-out-hcq').innerHTML =
-        `上限 ≤ 5 mg/kg × ${wt} kg = ${hcqCap} mg/day（封頂 400 mg）<br />實務建議：${regimen}；第 1 年基線＋第 5 年起每年眼科 SD-OCT！`;
+        `上限 ≤ 5 mg/kg × ${wt} kg = <strong>${hcqMaxDailyRaw.toFixed(1)} mg/day</strong>（封頂 400 mg/day；7 日總量上限 <strong>${hcqMaxWeekly.toFixed(0)} mg/週</strong>）<br />實務建議（200 mg 錠）：${regimen}；第 1 年基線＋第 5 年起每年眼科 SD-OCT！`;
     }
     calcRheum();
 

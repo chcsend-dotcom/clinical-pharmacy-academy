@@ -48,16 +48,16 @@
     if (Array.isArray(f)) favorites = new Set(f);
     const c = JSON.parse(localStorage.getItem("cpa_adult_cmp") || "[]");
     if (Array.isArray(c)) compareList = c.slice(0, 3);
-    const zc = JSON.parse(localStorage.getItem("cpa_zh_cache_v7") || "{}");
+    const zc = JSON.parse(localStorage.getItem("cpa_zh_cache_v8") || "{}");
     if (zc && typeof zc === "object") zhCache = zc;
   } catch (_) {}
 
-  // Modal & Language State ('zh' | 'en' | 'bi')
+  // Modal & Language State ('zh' | 'en' | 'bi') — 100% local offline, ZERO external translation calls!
   let currentModalDrug = null;
   let currentModalTopic = null;
   let modalSectionFilter = "all";
   let displayLang = "zh";
-  let activeRawPdfPath = "";
+  let lastFocusEl = null;
   try {
     const sl = localStorage.getItem("cpa_formulary_lang");
     if (sl === "zh" || sl === "en" || sl === "bi") displayLang = sl;
@@ -81,30 +81,33 @@
       .replace(/"/g, "&quot;");
   }
 
-  // --- Fast Built-in Clinical Glossary Fallback + Full-Sentence Live ZH-TW Translator ---
+  // --- Fast Built-in Clinical Glossary Fallback (V2-B audited 22 rules) ---
   const QUICK_ZH_RULES = [
+    [/\bnot\s+contraindicated\b/gi, "並非禁忌"],
+    [/(?<!\bnot\s+)\bContraindicated\b/gi, "禁忌"],
     [/\bRenal impairment\b/gi, "腎功能不全"],
-    [/\bAugmented renal clearance\b/gi, "腎臟廓清率亢進 (ARC)"],
+    [/\bAugmented renal clearance\b/gi, "腎臟廓清率增加（ARC）"],
     [/\bHepatic impairment\b/gi, "肝功能不全"],
-    [/\bOlder adults?\b/gi, "高齡成人"],
-    [/\bHemodialysis\b/gi, "血液透析 (HD)"],
-    [/\bPeritoneal dialysis\b/gi, "腹膜透析 (PD)"],
-    [/\bContinuous renal replacement therapy\b/gi, "連續性腎臟替代療法 (CRRT)"],
-    [/\bProlonged intermittent renal replacement therapy\b/gi, "延長間歇性腎臟替代療法 (PIRRT)"],
-    [/\bDialysis\b/gi, "透析治療"],
-    [/\bObesity\b/gi, "肥胖族群"],
-    [/\bContraindicated\b/gi, "絕對禁忌"],
-    [/\bBoxed Warning\b/gi, "黑框警訊"],
-    [/\bInitial(?:ly)?,\s*/gi, "起始劑量："],
-    [/\bMaintenance(?: dose)?,\s*/gi, "維持劑量："],
-    [/\bonce daily\b/gi, "每日一次 (QD)"],
-    [/\btwice daily\b/gi, "每日兩次 (BID)"],
-    [/\b(?:three|3) times (?:a day|daily)\b/gi, "每日三次 (TID)"],
-    [/\b(?:four|4) times (?:a day|daily)\b/gi, "每日四次 (QID)"],
-    [/\bevery (\d+)\s*(?:to|–|-)\s*(\d+)\s*hours?\b/gi, "每 $1–$2 小時一次"],
-    [/\bevery (\d+)\s*hours?\b/gi, "每 $1 小時一次 (Q$1H)"],
+    [/\bOlder adults?\b/gi, "高齡者"],
+    [/\bHemodialysis\b(?!\s*[（(]HD[）)])/gi, "血液透析（HD）"],
+    [/\bPeritoneal dialysis\b(?!\s*[（(]PD[）)])/gi, "腹膜透析（PD）"],
+    [/\bContinuous renal replacement therapy\b(?!\s*[（(]CRRT[）)])/gi, "連續性腎臟替代療法（CRRT）"],
+    [/\bProlonged intermittent renal replacement therapy\b(?!\s*[（(]PIRRT[）)])/gi, "延長型間歇性腎臟替代療法（PIRRT）"],
+    [/\bDialysis\b/gi, "透析"],
+    [/\bObesity\b/gi, "肥胖"],
+    [/\bBoxed Warning\b/gi, "黑框警語"],
+    [/\bInitially,\s*/gi, "起始時，"],
+    [/\bInitial dose,\s*/gi, "起始劑量："],
+    [/\bMaintenance dose,\s*/gi, "維持劑量："],
+    [/\bMaintenance,\s*/gi, "維持期，"],
+    [/\bonce daily\b/gi, "每日一次"],
+    [/\btwice daily\b/gi, "每日兩次"],
+    [/\b(?:three|3) times (?:a day|daily)\b/gi, "每日三次"],
+    [/\b(?:four|4) times (?:a day|daily)\b/gi, "每日四次"],
+    [/\bevery (\d+(?:\.\d+)?)\s*(?:to|–|-)\s*(\d+(?:\.\d+)?)\s*hours?\b/gi, "每 $1 至 $2 小時一次"],
+    [/\bevery (\d+(?:\.\d+)?)\s*hours?\b/gi, "每 $1 小時一次"],
     [/\borally\b/gi, "口服"],
-    [/\bintravenously\b/gi, "靜脈注射"],
+    [/\bintravenously\b/gi, "經靜脈給藥"],
   ];
 
   function hashKey(str) {
@@ -133,13 +136,56 @@
         // Evict oldest 600 entries to stay well within localStorage quota
         for (let i = 0; i < 600; i++) delete zhCache[keys[i]];
       }
-      localStorage.setItem("cpa_zh_cache_v7", JSON.stringify(zhCache));
+      localStorage.setItem("cpa_zh_cache_v8", JSON.stringify(zhCache));
     } catch (_) {}
   }
 
-  // Deterministic Simplified -> Traditional Chinese Clinical Converter (guarantees ZERO Simplified chars!)
-  const S2T_FROM = "对于据报胶囊悬制后会现减综导致肾药疗监测浓应议严险压脉脏脑肿贫钙钾钠镁碱胆结颤动静输滤处医师诊断检验数标准围范间频续长缩调评选泽优荐避继维负达显过补联并发诱异轻终阶级类组织细霉虫体代谢浆粪泪盘产妇婴岁龄质积肤痒疱溃疡坏渗胀晕烦谵郁虑觉痹恶呕泻厌饮热战闷绞闭潴脓瘘狭窄扩张脱松软纤变竭损伤碍乱衡载蓄断赖顽难复迁进转预归随访划规识证试队机双统计关风获权决项说书签适经节齿颈侧边缘层区点径术针颗贴雾喷涂冲稀释摇温湿号厂称码属态状况论则义盖采实执开启强缓抢顾观踪记录系沟协帮导咨询问题审确认档储备删载隐换筛较仅极广为与从这无当将称给并让称发该岁称称剂";
-  const S2T_TO   = "對於據報膠囊懸製後會現減綜導致腎藥療監測濃應議嚴險壓脈臟腦腫貧鈣鉀鈉鎂鹼膽結顫動靜輸濾處醫師診斷檢驗數標準圍範間頻續長縮調評選澤優薦避繼維負達顯過補聯併發誘異輕終階級類組織細黴蟲體代謝漿糞淚盤產婦嬰歲齡質積膚癢皰潰瘍壞滲脹暈煩譫鬱慮覺痺噁嘔瀉厭飲熱戰悶絞閉瀦膿瘻狹窄擴張脫鬆軟纖變竭損傷礙亂衡載蓄斷賴頑難復遷進轉預歸隨訪劃規識證試隊機雙統計關風獲權決項說書簽適經節齒頸側邊緣層區點徑術針顆貼霧噴塗沖稀釋搖溫濕號廠稱碼屬態狀況論則義蓋採實執開啟強緩搶顧觀蹤記錄係溝協幫導諮詢問題審確認檔儲備刪載隱換篩較僅極廣為與從這無當將稱給併讓稱發該歲稱稱劑";
+  // Deterministic Simplified -> Traditional Chinese Clinical Converter (V2-B 37-pair verified!)
+  // Context-sensitive 1-to-many chars (制/干/复/发/后/系/里) are handled by phrase rules BEFORE char map!
+  const S2T_PHRASES = [
+    [/神经系统|神經係統/g, "神經系統"],
+    [/係統/g, "系統"],
+    [/关系/g, "關係"],
+    [/血清[谷穀]浓?濃?度/g, "血清谷濃度"],
+    [/制剂/g, "製劑"],
+    [/口服片剂/g, "口服錠劑"],
+    [/片剂|片劑/g, "錠劑"],
+    [/混悬剂|混懸劑/g, "懸浮液"],
+    [/药物相互作用|藥物相互作用/g, "藥物交互作用"],
+    [/干扰|乾擾/g, "干擾"],
+    [/干燥/g, "乾燥"],
+    [/心力衰竭/g, "心臟衰竭"],
+    [/按需使用/g, "視需要使用"],
+    [/复发|複發/g, "復發"],
+    [/重复/g, "重複"],
+    [/恢复/g, "恢復"],
+    [/复杂/g, "複雜"],
+    [/头发|頭發/g, "頭髮"],
+    [/发热/g, "發熱"],
+    [/发生/g, "發生"],
+    [/发作/g, "發作"],
+    [/发展/g, "發展"],
+    [/发现/g, "發現"],
+    [/发烧/g, "發燒"],
+    [/据报道|據報道/g, "曾有通報"],
+    [/天后/g, "天後"],
+    [/之后/g, "之後"],
+    [/以后/g, "以後"],
+    [/随后/g, "隨後"],
+    [/给药后/g, "給藥後"],
+    [/停药后/g, "停藥後"],
+    [/餐后/g, "餐後"],
+    [/术后/g, "術後"],
+    [/产后/g, "產後"],
+    [/透析后/g, "透析後"],
+    [/機製/g, "機制"],
+    [/控製/g, "控制"],
+    [/限製/g, "限制"],
+    [/抑製/g, "抑制"],
+    [/藥物動力學\s+藥物動力學/g, "藥物動力學"],
+  ];
+  const S2T_FROM = "对于据报胶囊悬会现减综导致肾药疗监测浓应议严险压脉脏脑肿贫钙钾钠镁碱胆结颤动静输滤处医师诊断检验数标准围范间频续长缩调评选泽优荐避继维负达显过补联并发诱异轻终阶级类组织细霉虫体代谢浆粪泪盘产妇婴岁龄质积肤痒疱溃疡坏渗胀晕烦谵郁虑觉痹恶呕泻厌饮热战闷绞闭潴脓瘘狭窄扩张脱松软纤变竭损伤碍乱衡载蓄断赖顽难迁进转预归随访划规识证试队机双统计关风获权决项说书签适经节齿颈侧边缘层区点径术针颗贴雾喷涂冲稀释摇温湿号厂称码属态状况论则义盖采实执开启强缓抢顾观踪记录沟协帮导咨询问题审确认档储备删载隐换筛较仅极广为与从这无当将称给并让称该岁剂";
+  const S2T_TO   = "對於據報膠囊懸會現減綜導致腎藥療監測濃應議嚴險壓脈臟腦腫貧鈣鉀鈉鎂鹼膽結顫動靜輸濾處醫師診斷檢驗數標準圍範間頻續長縮調評選澤優薦避繼維負達顯過補聯併發誘異輕終階級類組織細黴蟲體代謝漿糞淚盤產婦嬰歲齡質積膚癢皰潰瘍壞滲脹暈煩譫鬱慮覺痺噁嘔瀉厭飲熱戰悶絞閉瀦膿瘻狹窄擴張脫鬆軟纖變竭損傷礙亂衡載蓄斷賴頑難遷進轉預歸隨訪劃規識證試隊機雙統計關風獲權決項說書簽適經節齒頸側邊緣層區點徑術針顆貼霧噴塗沖稀釋搖溫濕號廠稱碼屬態狀況論則義蓋採實執開啟強緩搶顧觀蹤記錄溝協幫導諮詢問題審確認檔儲備刪載隱換篩較僅極廣為與從這無當將稱給併讓稱該歲劑";
   const S2T_MAP = {};
   for (let i = 0; i < S2T_FROM.length && i < S2T_TO.length; i++) {
     if (S2T_FROM[i] !== S2T_TO[i]) S2T_MAP[S2T_FROM[i]] = S2T_TO[i];
@@ -255,32 +301,39 @@
     "鸡": "雞", "鸣": "鳴", "鸭": "鴨", "麦": "麥", "麻": "麻", "黄": "黃", "齐": "齊", "齿": "齒",
     "龄": "齡", "龙": "龍", "龟": "龜",
   };
+  // Remove ambiguous 1-to-many chars from single-char map so already-Traditional words (機制/控制/干擾/復發/頭髮) are NEVER corrupted!
+  delete S2T_EXTRA["制"];
+  delete S2T_EXTRA["干"];
+  delete S2T_EXTRA["复"];
+  delete S2T_EXTRA["发"];
+  delete S2T_EXTRA["里"];
+  delete S2T_EXTRA["系"];
+  delete S2T_EXTRA["只"];
   Object.assign(S2T_MAP, S2T_EXTRA);
 
   function toTraditionalZh(str) {
     if (!str) return "";
+    let pre = String(str);
+    for (const [rx, rep] of S2T_PHRASES) pre = pre.replace(rx, rep);
     let out = "";
-    for (let i = 0; i < str.length; i++) {
-      const ch = str[i];
+    for (let i = 0; i < pre.length; i++) {
+      const ch = pre[i];
       out += S2T_MAP[ch] || ch;
     }
-    // Taiwan clinical phrasing normalization
+    // Taiwan clinical phrasing normalization (preserves 機制/控制/限制/抑制/干擾/乾燥/復發/頭髮/製劑/關係)
     return out
-      .replace(/老年科的/g, "高齡成人")
-      .replace(/老年人的/g, "高齡成人")
-      .replace(/老年人/g, "高齡成人")
+      .replace(/老年科的/g, "高齡者")
+      .replace(/老年人的/g, "高齡者")
+      .replace(/老年人/g, "高齡者")
       .replace(/1\.73\s*m?\s*[（(]\s*2\s*[）)]/gi, "1.73 m²")
       .replace(/m\s*[（(]\s*2\s*[）)]/gi, "m²")
-      .replace(/片劑/g, "錠劑")
-      .replace(/混懸劑/g, "懸浮液")
       .replace(/血栓性血小板減少性紫癜/g, "血栓性血小板低下紫斑症")
       .replace(/溶血性尿毒症綜合徵/g, "溶血性尿毒症候群")
       .replace(/綜合徵/g, "症候群")
       .replace(/腎功能損害/g, "腎功能不全")
       .replace(/肝功能損害/g, "肝功能不全")
-      .replace(/血清穀濃度/g, "谷底血中濃度 (Trough)")
-      .replace(/穀濃度/g, "谷底濃度 (Trough)")
-      .replace(/肌酸酐清除率/g, "肌酸酐廓清率 (CrCl)")
+      .replace(/穀濃度/g, "谷底濃度")
+      .replace(/肌酸酐清除率(?!\s*[（(]CrCl[）)])/g, "肌酸酐廓清率（CrCl）")
       .replace(/標籤外/g, "仿單標示外 (Off-label)")
       .replace(/根據根據/g, "根據");
   }
@@ -320,10 +373,10 @@
       if (nm.length >= 4 && /^[A-Za-z][A-Za-z0-9\-]+$/.test(nm)) {
         ALL_DRUG_WORDS.add(nm.toLowerCase());
       }
-      // Also add individual ingredient words of combination drugs (>=5 chars)
+      // Also add individual ingredient words of combination drugs (>=6 chars, excluding generic English words!)
       for (const part of nm.split(/[\s,+/(]+/)) {
         const clean = part.replace(/[^A-Za-z\-]/g, "");
-        if (clean.length >= 5 && !/^(?:tablet|capsule|oral|acid|sodium|chloride|sulfate|acetate|oxide|calcium|potassium|magnesium|solution|cream|ointment|injection|hydrochloride|combination|combinations|human|vaccine|factor|protein|complex|lipid|liposome)$/i.test(clean)) {
+        if (clean.length >= 6 && !/^(?:tablet|capsule|sodium|chloride|sulfate|acetate|calcium|potassium|magnesium|solution|ointment|injection|hydrochloride|combination|combinations|vaccine|factor|protein|complex|liposome|other|without|blood|water|normal|system|major|minor|acute|chronic|alcohol|extract|powder|liquid|sterile|topical|systemic|ophthalmic|nasal|vaginal|rectal|extended|release|delayed|immediate|concentrate|suspension|emulsion|carbon|dioxide|oxygen|nitrogen|citric|lactic|acetic|boric|salicylic|ascorbic|folic|amino|acids|vitamin|minerals)$/i.test(clean)) {
           ALL_DRUG_WORDS.add(clean.toLowerCase());
         }
       }
@@ -397,110 +450,9 @@
     return toTraditionalZh(out);
   }
 
-  function splitIntoTranslatableChunks(text, maxChunk = 1150) {
-    const t = String(text || "").trim();
-    if (t.length <= maxChunk) return [t];
-    const chunks = [];
-    let pos = 0;
-    while (pos < t.length) {
-      if (t.length - pos <= maxChunk) {
-        chunks.push(t.slice(pos).trim());
-        break;
-      }
-      const sub = t.slice(pos, pos + maxChunk);
-      const ms = [...sub.matchAll(/[.。!?;；\n](?:\s|$)/g)];
-      let cut = ms.length && ms[ms.length - 1].index > maxChunk * 0.35 ? ms[ms.length - 1].index + 1 : sub.lastIndexOf(" ");
-      if (cut <= 0) cut = maxChunk;
-      chunks.push(t.slice(pos, pos + cut).trim());
-      pos += cut;
-    }
-    return chunks.filter(Boolean);
-  }
-
-  async function translateSingleChunk(text, extraDrugNames = []) {
-    const { masked, tokens } = protectClinicalTokens(text, extraDrugNames);
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=${encodeURIComponent(masked)}`;
-    const res = await fetch(url);
-    if (!res.ok) return "";
-    const json = await res.json();
-    const fullZh = (json[0] || []).map((seg) => seg[0] || "").join("");
-    return restoreClinicalTokens(fullZh, tokens);
-  }
-
-  async function translateBatchToZh(strings, extraDrugNames = []) {
-    const todo = [];
-    const seen = new Set();
-    for (const s of strings) {
-      if (!s || !/[a-zA-Z]{3,}/.test(s)) continue;
-      const k = hashKey(s);
-      if (zhCache[k] || seen.has(k)) continue;
-      seen.add(k);
-      todo.push({ key: k, raw: s });
-    }
-    if (!todo.length) return false;
-
-    // Separate long strings (>1150 chars, e.g. Clinical Topics Management) to translate ALL chunks without truncation!
-    const longItems = todo.filter((x) => x.raw.length > 1150);
-    const shortItems = todo.filter((x) => x.raw.length <= 1150);
-
-    let updated = false;
-
-    // 1. Translate long items chunk-by-chunk (100% full translation, ZERO truncation!)
-    await Promise.all(
-      longItems.slice(0, 8).map(async (item) => {
-        try {
-          const chunks = splitIntoTranslatableChunks(item.raw, 1150);
-          const zhParts = await Promise.all(chunks.map((c) => translateSingleChunk(c, extraDrugNames)));
-          const full = zhParts.filter(Boolean).join("\n").trim();
-          if (full) {
-            zhCache[item.key] = full;
-            updated = true;
-          }
-        } catch (_) {}
-      })
-    );
-
-    // 2. Batch short items for speed
-    const SEP = "\n@@@\n";
-    let chunk = [];
-    let chunkLen = 0;
-    const batches = [];
-    for (const item of shortItems) {
-      if (chunkLen + item.raw.length > 1400 && chunk.length) {
-        batches.push(chunk);
-        chunk = [];
-        chunkLen = 0;
-      }
-      chunk.push({ ...item, text: item.raw });
-      chunkLen += item.raw.length + SEP.length;
-    }
-    if (chunk.length) batches.push(chunk);
-
-    await Promise.all(
-      batches.slice(0, 12).map(async (b) => {
-        try {
-          const joined = b.map((x) => x.text).join(SEP);
-          const restored = await translateSingleChunk(joined, extraDrugNames);
-          const parts = restored.split(/\s*@@@\s*/);
-          if (parts.length === b.length) {
-            for (let i = 0; i < b.length; i++) {
-              zhCache[b[i].key] = parts[i].trim();
-            }
-            updated = true;
-          } else {
-            for (const item of b) {
-              const z1 = await translateSingleChunk(item.text, extraDrugNames);
-              if (z1.trim()) {
-                zhCache[item.key] = z1.trim();
-                updated = true;
-              }
-            }
-          }
-        } catch (_) {}
-      })
-    );
-    if (updated) saveZhCache();
-    return updated;
+  // Local-only offline clinical glossary (ZERO external API calls!)
+  async function translateBatchToZh() {
+    return false;
   }
 
   function getLocalizedRaw(raw, lang = displayLang) {
@@ -517,14 +469,14 @@
     // Bold lead-in topic phrases before colon
     h = h.replace(/(^|\n)([^。；\n<>]{2,32}[：:])(\s*)/g, '$1<span class="lead-term">$2</span>$3');
 
-    // Critical safety / red flags (Red bold pill)
+    // Critical safety / red flags (Red bold pill — negation-safe so "not contraindicated" / "並非禁用" is NEVER colored red!)
     h = h.replace(
-      /(絕對禁忌|禁用於|禁用|切勿超過|切勿使用|切勿|黑框警訊|危及生命|致命|避免使用|謹慎使用|過早停用|立即停藥|休克|出血風險|血栓事件|嚴重腎功能不全|嚴重肝功能不全|腎毒性|肝毒性|耳毒性|過敏性休克|乳酸中毒|橫紋肌溶解|血清素症候群|\b(?:contraindicated|black box|boxed warning|life-threatening|fatal|anaphylaxis|extravasation|necrosis|torsades de pointes|QT prolongation|serotonin syndrome|lactic acidosis|rhabdomyolysis|hepatotoxicity|nephrotoxicity|avoid use|do not use|not interchangeable|bleeding risk|thrombotic events?)\b)/gi,
+      /(?<!\bnot\s+)(?<!\bno\s+)(?<!並非)(?<!非)(?<!不是)(絕對禁忌|禁用於|禁用|切勿超過|切勿使用|切勿|黑框警[語訊]|危及生命|致命|避免使用|謹慎使用|過早停用|立即停藥|休克|出血風險|血栓事件|嚴重腎功能不全|嚴重肝功能不全|腎毒性|肝毒性|耳毒性|過敏性休克|乳酸中毒|橫紋肌溶解|血清素症候群|\b(?:contraindicated|black box|boxed warning|life-threatening|fatal|anaphylaxis|extravasation|necrosis|torsades de pointes|QT prolongation|serotonin syndrome|lactic acidosis|rhabdomyolysis|hepatotoxicity|nephrotoxicity|avoid use|do not use|not interchangeable|bleeding risk|thrombotic events?)\b)/gi,
       '<span class="hl-danger">$1</span>'
     );
-    // Strong recommendations / first-line / goals (Green bold pill)
+    // Strong recommendations / first-line / goals (Green bold pill — negation-safe so "not preferred" / "not FDA-approved" / "非首選" is NEVER colored green!)
     h = h.replace(
-      /(首選|第一線|強烈建議|黃金標準|治療目標|最佳劑量|血糖控制|達標|實證建議|\b(?:Strong recommendation|first-line|drug of choice|preferred|gold standard|FDA[- ]approved)\b)/gi,
+      /(?<!\bnot\s+)(?<!\bno\s+)(?<!\bnon-)(?<!非)(?<!並非)(?<!不為)(?<!不是)(首選|第一線|強烈建議|黃金標準|治療目標|最佳劑量|血糖控制|達標|實證建議|\b(?:Strong recommendation|first-line|drug of choice|preferred|gold standard|FDA[- ]approved)\b)/gi,
       '<span class="hl-strong">$1</span>'
     );
     // Dosing numbers, lab cutoffs, units, frequencies (Blue bold chip)
@@ -553,24 +505,41 @@
     let text = String(rawText || "");
     text = text
       .replace(/\s*[●⚬◦•▪▸]\s*/g, "\n")
-      .replace(/(?<=[^\n])(?=(?:成人腎功能不全|成人透析|肝功能不全|血液透析|混合血液透析|高齡成人|透析|腎功能不全|連續性腎臟替代|延長間歇性|腹膜透析)\s*[（(:：])/g, "\n")
+      .replace(/(?<=[^\n])(?=(?:成人腎功能不全|成人透析|肝功能不全|血液透析|混合血液透析|高齡者|高齡成人|透析|腎功能不全|連續性腎臟替代|延長型?間歇性|腹膜透析)\s*[（(:：])/g, "\n")
       .replace(/^[。；;.,:\s]+/, "");
     return text
       .split(/\n+/)
-      .map((s) => s.replace(/^[●⚬◦•▪▸\-。；;]\s*/, "").replace(/[;；]\s*$/, "。").trim())
-      .filter((s) => s.length >= 6);
+      // ONLY strip explicit bullet prefixes (bullet glyphs or "- " followed by space); NEVER strip numeric negative signs like "-140 degrees C" or "−0.9"!
+      .map((s) => s.replace(/^(?:[●⚬◦•▪▸]|-\s+(?!\d)|[。；;]\s*)/, "").replace(/[;；]\s*$/, "。").trim())
+      .filter((s) => s.length >= 1 && /[A-Za-z0-9\u4e00-\u9fff]/.test(s));
+  }
+
+  function hasDistinctZhTranslation(raw) {
+    if (!raw) return false;
+    const cached = getCachedZh(raw);
+    if (!cached) return false;
+    const zh = toTraditionalZh(cached).trim();
+    return zh !== String(raw).trim() && /[\u4e00-\u9fff]/.test(zh);
   }
 
   function renderRichBulletCards(rawText, lang = displayLang) {
     if (lang === "bi") {
-      const zhItems = splitClinicalPoints(getLocalizedRaw(rawText, "zh"));
       const enItems = splitClinicalPoints(rawText);
-      const zhHtml = zhItems.length
-        ? `<ul class="bullet-list">${zhItems.map((it) => `<li>${highlightClinicalText(it)}</li>`).join("")}</ul>`
-        : highlightClinicalText(getLocalizedRaw(rawText, "zh"));
       const enHtml = enItems.length
         ? `<ul class="bullet-list">${enItems.map((it) => `<li>${highlightClinicalText(it)}</li>`).join("")}</ul>`
         : highlightClinicalText(rawText);
+      if (!hasDistinctZhTranslation(rawText)) {
+        return `
+          <div class="bilingual-col">
+            <div class="bilingual-col-lbl">🇺🇸 English 實證原文（本機離線模式：暫無本機譯文，不外傳機翻）</div>
+            ${enHtml}
+          </div>
+        `;
+      }
+      const zhItems = splitClinicalPoints(getLocalizedRaw(rawText, "zh"));
+      const zhHtml = zhItems.length
+        ? `<ul class="bullet-list">${zhItems.map((it) => `<li>${highlightClinicalText(it)}</li>`).join("")}</ul>`
+        : highlightClinicalText(getLocalizedRaw(rawText, "zh"));
       return `
         <div class="bilingual-grid">
           <div class="bilingual-col">
@@ -594,6 +563,14 @@
     if (!raw) return "";
     if (lang === "en") return highlightClinicalText(raw);
     if (lang === "zh") return highlightClinicalText(getLocalizedRaw(raw, "zh"));
+    if (!hasDistinctZhTranslation(raw)) {
+      return `
+        <div class="bilingual-col">
+          <div class="bilingual-col-lbl">🇺🇸 English 實證原文（暫無本機譯文，不外傳機翻）</div>
+          <div>${highlightClinicalText(raw)}</div>
+        </div>
+      `;
+    }
     return `
       <div class="bilingual-grid">
         <div class="bilingual-col">
@@ -630,12 +607,16 @@
     });
   }
 
-  // --- Adult Renal / Body Size Calculations ---
+  // --- Adult Renal / Body Size Calculations (V2-C: never silently raise 25 kg -> 30 kg!) ---
   function calcAdultMetrics() {
-    const age = Math.max(18, Number(pt.age) || 65);
-    const w = Math.max(30, Number(pt.weight) || 70);
-    const h = Math.max(120, Number(pt.height) || 170);
-    const scr = Math.max(0.2, Number(pt.scr) || 1.0);
+    const rawAge = Number(pt.age);
+    const rawW = Number(pt.weight);
+    const rawH = Number(pt.height);
+    const rawScr = Number(pt.scr);
+    const age = Number.isFinite(rawAge) && rawAge >= 18 ? rawAge : 65;
+    const w = Number.isFinite(rawW) && rawW > 0 ? rawW : 70;
+    const h = Number.isFinite(rawH) && rawH > 0 ? rawH : 170;
+    const scr = Number.isFinite(rawScr) && rawScr > 0 ? rawScr : 1.0;
     const isF = pt.sex === "F";
 
     const heightIn = h / 2.54;
@@ -668,76 +649,100 @@
     return { age, w, h, scr, isF, ibw, adjbw, bmi, bsa, crcl, egfr, cgWeightLbl, liver: pt.liver, dialysis: pt.dialysis, preg: pt.preg };
   }
 
-  // --- Smart Patient-to-Adjustment Row Matcher ---
+  // --- P0-04: Structured Renal / Hepatic / Dialysis Matcher ---
+  // * Strictly compares CrCl against m.crcl (mL/min, unrounded) and eGFR/GFR against m.egfr (mL/min/1.73 m², unrounded)
+  // * Parses conditions ONLY from row.cond (never guessing first number in row.action)
+  // * Strict < vs <= boundary checks; strict HD vs PD vs CRRT vs PIRRT; strict Child-Pugh A/B/C
+  // * Returns { matched: boolean, needsManual: boolean, reasons: string[] }
   function matchAdjRowToPatient(row, m) {
-    const text = `${row.cond} ${row.action}`.toLowerCase();
-    const cond = row.cond.toLowerCase();
+    const cond = String(row.cond || "");
+    const lowCond = cond.toLowerCase();
     const reasons = [];
+    let needsManual = false;
 
-    // 1. Dialysis exact match
-    if (m.dialysis !== "none") {
-      if (m.dialysis === "HD" && /\b(?:hemodialysis|hd\b|dialysis)\b/.test(cond)) reasons.push("血液透析 (HD)");
-      if (m.dialysis === "PD" && /\b(?:peritoneal|capd|pd\b|dialysis)\b/.test(cond)) reasons.push("腹膜透析 (PD)");
-      if (m.dialysis === "CRRT" && /\b(?:crrt|continuous renal replacement|pirrt)\b/.test(cond)) reasons.push("CRRT 連續透析");
+    // 1. Dialysis strict type matching (HD MUST NOT match peritoneal dialysis!)
+    if (m.dialysis && m.dialysis !== "none") {
+      const isPdCond = /\b(?:peritoneal|capd|apd|pd\b)\b/i.test(lowCond);
+      const isCrrtCond = /\b(?:crrt|continuous renal replacement|cvvh|cvvhd|cvvhdf)\b/i.test(lowCond);
+      const isPirrtCond = /\b(?:pirrt|sled|prolonged intermittent)\b/i.test(lowCond);
+      const isHdCond = /\b(?:hemodialysis|intermittent hemodialysis|hybrid hemodialysis|\bhd\b)\b/i.test(lowCond);
+      if (m.dialysis === "HD" && isHdCond && !isPdCond) reasons.push("血液透析 (HD)");
+      else if (m.dialysis === "PD" && isPdCond) reasons.push("腹膜透析 (PD)");
+      else if (m.dialysis === "CRRT" && isCrrtCond) reasons.push("CRRT 連續透析");
+      else if (/\bdialysis\b/i.test(lowCond) && !isPdCond && !isCrrtCond && !isPirrtCond && !isHdCond) {
+        needsManual = true;
+      }
+      return { matched: reasons.length > 0, needsManual, reasons };
     }
 
-    // 2. Renal CrCl / eGFR numeric range match
-    if (row.cat === "renal" && m.dialysis === "none") {
-      const val = m.crcl;
-      let matchedNumeric = false;
-      // Range: "30 to 59", "15-29", "30–50"
-      const rM = text.match(/(?:crcl|egfr|gfr)[^.\n]{0,20}?(\d{1,3})\s*(?:to|–|-)\s*(\d{1,3})/i);
-      if (rM) {
-        const lo = Number(rM[1]), hi = Number(rM[2]);
-        if (val >= lo && val <= hi) {
-          reasons.push(`CrCl ${fmt(val, 0)} 落於 ${lo}–${hi} mL/min`);
-          matchedNumeric = true;
+    // 2. Renal CrCl vs eGFR/GFR strict metric & operator matching (ONLY from row.cond!)
+    if (row.cat === "renal") {
+      const isEgfrCond = /\b(?:egfr|gfr)\b/i.test(cond) || /1\.73\s*m²/i.test(cond);
+      const isCrclCond = /\b(?:crcl|creatinine clearance)\b/i.test(cond);
+      const val = isEgfrCond ? m.egfr : isCrclCond ? m.crcl : null;
+      const metricLbl = isEgfrCond ? "eGFR" : "CrCl";
+      const unitLbl = isEgfrCond ? "mL/min/1.73 m²" : "mL/min";
+
+      if (val !== null && Number.isFinite(val)) {
+        // Range: "30 to 59", "15-29", "30–50"
+        const rM = cond.match(/(\d+(?:\.\d+)?)\s*(?:to|–|-)\s*(\d+(?:\.\d+)?)/i);
+        if (rM) {
+          const lo = Number(rM[1]), hi = Number(rM[2]);
+          if (val >= lo && val <= hi) reasons.push(`${metricLbl} ${fmt(val, 1)} 落於 ${lo}–${hi} ${unitLbl}`);
+        } else {
+          // Strict <= vs <
+          const lteM = cond.match(/(?:<=|≤|or less|less than or equal to)\s*(\d+(?:\.\d+)?)/i) || cond.match(/(\d+(?:\.\d+)?)\s*(?:mL\/min[^\n]{0,12})?\s*or less/i);
+          const ltM = !lteM && (cond.match(/(?:<|less than|below)\s*(\d+(?:\.\d+)?)/i));
+          const gteM = cond.match(/(?:>=|≥|or greater|greater than or equal to)\s*(\d+(?:\.\d+)?)/i) || cond.match(/(\d+(?:\.\d+)?)\s*(?:mL\/min[^\n]{0,12})?\s*or greater/i);
+          const gtM = !gteM && (cond.match(/(?:>|greater than|above)\s*(\d+(?:\.\d+)?)/i));
+
+          if (lteM) {
+            const th = Number(lteM[1]);
+            if (val <= th) reasons.push(`${metricLbl} ${fmt(val, 1)} ≤ ${th} ${unitLbl}`);
+          } else if (ltM) {
+            const th = Number(ltM[1]);
+            if (val < th) reasons.push(`${metricLbl} ${fmt(val, 1)} < ${th} ${unitLbl}`);
+          } else if (gteM) {
+            const th = Number(gteM[1]);
+            if (val >= th) reasons.push(`${metricLbl} ${fmt(val, 1)} ≥ ${th} ${unitLbl}`);
+          } else if (gtM) {
+            const th = Number(gtM[1]);
+            if (val > th) reasons.push(`${metricLbl} ${fmt(val, 1)} > ${th} ${unitLbl}`);
+          } else {
+            needsManual = true;
+          }
         }
-      }
-      // Less than: "< 30", "less than 30", "<= 30", "≤30"
-      const ltM = text.match(/(?:crcl|egfr|gfr)[^.\n]{0,18}?(?:<=?|≤|less than|below)\s*(\d{1,3})/i);
-      if (!matchedNumeric && ltM) {
-        const th = Number(ltM[1]);
-        if (val <= th) {
-          reasons.push(`CrCl ${fmt(val, 0)} ≤ ${th} mL/min`);
-          matchedNumeric = true;
-        }
-      }
-      // Greater than: ">= 130", "130 mL/min or greater"
-      const gtM = text.match(/(?:crcl|egfr|gfr)[^.\n]{0,18}?(?:>=?|≥|greater than)\s*(\d{1,3})|(\d{2,3})\s*ml\/min\s*or\s*greater/i);
-      if (!matchedNumeric && gtM) {
-        const th = Number(gtM[1] || gtM[2]);
-        if (val >= th && th >= 120) {
-          reasons.push(`ARC 高廓清率 (CrCl ${fmt(val, 0)} ≥ ${th})`);
-          matchedNumeric = true;
-        }
-      }
-      // General renal impairment row if CrCl < 60 and no specific numeric range contradicted it
-      if (!matchedNumeric && val < 60 && /renal impairment|kidney impairment/.test(cond) && !/dialysis|hemodialysis|crrt|peritoneal|augmented/.test(cond)) {
-        if (!rM && !ltM && !gtM) {
-          reasons.push(`CrCl ${fmt(val, 0)} mL/min（腎功能不全）`);
+      } else if ((m.crcl !== null && m.crcl < 60) || (m.egfr !== null && m.egfr < 60)) {
+        if (!/\b(?:dialysis|hemodialysis|peritoneal|crrt|pirrt)\b/i.test(lowCond)) {
+          needsManual = true;
         }
       }
     }
 
-    // 3. Hepatic match
-    if (row.cat === "hepatic" && m.liver !== "normal") {
-      if (new RegExp(`child[- ]?pugh[^.\\n]{0,15}\\b${m.liver}\\b`, "i").test(text)) {
+    // 3. Hepatic strict Child-Pugh A/B/C matching (NEVER fallback generic hepatic to green match!)
+    if (row.cat === "hepatic" && m.liver && m.liver !== "normal") {
+      if (new RegExp(`child[- ]?pugh[^.\\n]{0,18}\\b${m.liver}\\b`, "i").test(cond)) {
         reasons.push(`Child-Pugh ${m.liver}`);
-      } else if (/hepatic|cirrhosis|liver/.test(cond)) {
-        reasons.push(`肝功能 Child-Pugh ${m.liver}`);
+      } else if (/mild/i.test(lowCond) && m.liver === "A") {
+        reasons.push("輕度肝損 (Child-Pugh A)");
+      } else if (/moderate/i.test(lowCond) && m.liver === "B") {
+        reasons.push("中度肝損 (Child-Pugh B)");
+      } else if (/severe/i.test(lowCond) && m.liver === "C") {
+        reasons.push("重度肝損 (Child-Pugh C)");
+      } else if (/hepatic|cirrhosis|liver/i.test(lowCond)) {
+        needsManual = true;
       }
     }
 
-    // 4. Geriatric / Obesity match
-    if (m.age >= 65 && /older adult|geriatric|elderly|age 65/.test(text)) {
+    // 4. Geriatric / Obesity strict match
+    if (m.age !== null && m.age >= 65 && /older adult|geriatric|elderly|age\s*≥?\s*65/i.test(lowCond)) {
       reasons.push(`高齡 ${m.age} 歲`);
     }
-    if (m.bmi >= 30 && /obes|bmi/.test(cond)) {
+    if (m.bmi !== null && m.bmi >= 30 && /obes|bmi/i.test(lowCond)) {
       reasons.push(`肥胖 BMI ${fmt(m.bmi, 1)}`);
     }
 
-    return reasons;
+    return { matched: reasons.length > 0, needsManual, reasons };
   }
 
   function renderPatientBar() {
@@ -747,9 +752,9 @@
 
     $("derivedMetrics").innerHTML = `
       <span class="metric-chip ${crclCls}" title="Cockcroft-Gault (${m.cgWeightLbl})">CrCl: ${fmt(m.crcl, 0)} mL/min</span>
-      <span class="metric-chip ${crclCls}" title="CKD-EPI 2021 Race-Free">eGFR: ${fmt(m.egfr, 0)}</span>
+      <span class="metric-chip ${crclCls}" title="CKD-EPI 2021 Race-Free">eGFR: ${fmt(m.egfr, 0)} mL/min/1.73 m²</span>
       <span class="metric-chip" title="理想體重 / 校正體重">IBW ${fmt(m.ibw, 1)} / AdjBW ${fmt(m.adjbw, 1)} kg</span>
-      <span class="metric-chip ${bmiCls}">BMI ${fmt(m.bmi, 1)} · BSA ${fmt(m.bsa, 2)} m²</span>
+      <span class="metric-chip ${bmiCls}">BMI ${fmt(m.bmi, 1)} kg/m² · BSA ${fmt(m.bsa, 2)} m²</span>
     `;
 
     const alerts = [];
@@ -787,7 +792,7 @@
       $("badgeDrugs").textContent = DRUG_INDEX.length.toLocaleString();
       $("badgeTopics").textContent = TOPICS.length.toLocaleString();
       $("corpusSubtitle").textContent =
-        `收錄 ${DRUG_INDEX.length.toLocaleString()} 種成人藥物專論（DynaMed・UpToDate・Micromedex 成人實證，完全排除小兒）＋ ${TOPICS.length} 篇成人臨床指引`;
+        `收錄 ${DRUG_INDEX.length.toLocaleString()} 種成人藥物摘要與 ${TOPICS.length} 篇成人臨床指引摘要（依本機實證資料庫擷取）`;
 
       renderAtc1Bar();
       renderTopicCatBar();
@@ -818,11 +823,17 @@
     return data;
   }
 
+  // P0-01: Strict ID + Shard verification — NEVER fall back to first matching record!
   async function getDrugDetail(drugId, shardOrAtc1) {
-    const idxEntry = DRUG_INDEX.find((x) => x.id === drugId);
-    const key = (idxEntry && idxEntry.shard) || shardOrAtc1 || "OTHER";
+    const idxEntry = DRUG_INDEX.find((x) => x.id === drugId && (!shardOrAtc1 || x.shard === shardOrAtc1 || x.atc1 === shardOrAtc1));
+    if (!idxEntry) return null;
+    const key = idxEntry.shard || idxEntry.atc1 || "OTHER";
     const shard = await loadShard(key);
-    return shard[drugId] || null;
+    const detail = shard[drugId] || null;
+    if (!detail || detail.id !== drugId || detail.name !== idxEntry.name) {
+      return { _mismatch: true, expected: idxEntry.name, got: detail ? detail.name : "null" };
+    }
+    return detail;
   }
 
   // --- ATC Level-1 Bar ---
@@ -881,7 +892,8 @@
       }
 
       if (activeRoute) {
-        if (!d.routes.some((r) => r.toLowerCase().includes(activeRoute.toLowerCase()))) return false;
+        // P0-02: Exact canonical route match (Nasal vs Intranasal, Oral vs Inhalation strictly distinct!)
+        if (!d.routes.some((r) => r.toLowerCase() === activeRoute.toLowerCase())) return false;
       }
 
       if (activeFlags.has("bbw") && !d.flags.bbw) return false;
@@ -894,7 +906,7 @@
       if (activeFlags.has("fav") && !favorites.has(d.id)) return false;
 
       if (q) {
-        const hay = `${d.name} ${d.brands} ${d.cls} ${d.atc.join(" ")} ${d.snip}`.toLowerCase();
+        const hay = `${d.name} ${(d.aliases || []).join(" ")} ${d.brands} ${d.cls} ${d.atc.join(" ")} ${d.snip}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -930,33 +942,37 @@
       .map((d) => {
         const isFav = favorites.has(d.id);
         const isCmp = compareList.some((x) => x.id === d.id);
+        const atcExtra = d.atc.length > 2 ? `<span class="badge badge-cat">另有 ${d.atc.length - 2} 項</span>` : "";
         const atcHtml = d.atc.length
           ? d.atc
               .slice(0, 2)
               .map((c) => {
                 const c4 = c.slice(0, 5);
                 const lbl = (META && META.atc_labels && META.atc_labels[c4]) || c4;
-                return `<button class="badge badge-atc" data-atc-click="${c4}" data-atc-lbl="${escapeHtml(lbl)}" title="點擊反查 ${c4} 同類相似藥物">${c}</button>`;
+                return `<button type="button" class="badge badge-atc" data-atc-click="${c4}" data-atc-lbl="${escapeHtml(lbl)}" title="點擊反查 ${c4} 同類相似藥物">${c}</button>`;
               })
-              .join(" ")
+              .join(" ") + " " + atcExtra
           : '<span class="badge badge-cat">無 ATC</span>';
 
         const flagPills = [];
         if (d.flags.bbw) flagPills.push('<span class="badge badge-critical">🚨 黑框警訊</span>');
         if (d.flags.renal) {
           const hit = m.crcl < 60 || m.dialysis !== "none";
-          flagPills.push(`<span class="badge ${hit ? "badge-critical" : "badge-warning"}">${hit ? "🎯 需核對腎調藥" : "🧪 腎調藥"}</span>`);
+          const rLbl = d.renal_status === "no_specific_rec" ? "🧪 腎功能：無特定調整建議" : hit ? "🎯 有腎功能相關資料" : "🧪 有腎功能資料";
+          flagPills.push(`<span class="badge ${hit && d.renal_status !== "no_specific_rec" ? "badge-critical" : "badge-warning"}">${rLbl}</span>`);
         }
         if (d.flags.hepatic) {
           const hit = m.liver !== "normal";
-          flagPills.push(`<span class="badge ${hit ? "badge-critical" : "badge-warning"}">${hit ? "🎯 需核對肝調藥" : "🫀 肝調藥"}</span>`);
+          const hLbl = d.hepatic_status === "no_specific_rec" ? "🫀 肝功能：無特定調整建議" : hit ? "🎯 有肝功能相關資料" : "🫀 有肝功能資料";
+          flagPills.push(`<span class="badge ${hit && d.hepatic_status !== "no_specific_rec" ? "badge-critical" : "badge-warning"}">${hLbl}</span>`);
         }
-        if (d.flags.tdm) flagPills.push('<span class="badge badge-ok">⚡ TDM</span>');
+        if (d.flags.tdm) flagPills.push('<span class="badge badge-ok">⚡ TDM 監測詞</span>');
         if (d.flags.preg) {
-          flagPills.push(`<span class="badge ${m.preg ? "badge-critical" : "badge-violet"}">${m.preg ? "🎯 核對孕哺" : "🤱 孕哺"}</span>`);
+          flagPills.push(`<span class="badge ${m.preg ? "badge-critical" : "badge-violet"}">${m.preg ? "🎯 核對孕哺" : "🤱 孕哺資料"}</span>`);
         }
 
-        const routeHtml = d.routes.slice(0, 3).map((r) => `<span class="badge badge-cat">${escapeHtml(r)}</span>`).join(" ");
+        const routeExtra = d.routes.length > 3 ? `<span class="badge badge-cat">另有 ${d.routes.length - 3} 項</span>` : "";
+        const routeHtml = d.routes.slice(0, 3).map((r) => `<span class="badge badge-cat">${escapeHtml(r)}</span>`).join(" ") + " " + routeExtra;
         const srcHtml = d.sources.map(sourceBadgeHtml).join(" ");
 
         return `
@@ -967,8 +983,8 @@
                 ${d.cls ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">${escapeHtml(d.cls)}</div>` : ""}
               </div>
               <div class="drug-card-actions">
-                <button class="icon-btn ${isCmp ? "active" : ""}" data-cmp-drug="${d.id}" data-shard="${d.shard || d.atc1}" data-name="${escapeHtml(d.name)}" title="加入並排比較">⚖️</button>
-                <button class="icon-btn ${isFav ? "active" : ""}" data-fav-drug="${d.id}" title="收藏常用藥籤">${isFav ? "★" : "☆"}</button>
+                <button type="button" class="icon-btn ${isCmp ? "active" : ""}" data-cmp-drug="${d.id}" data-shard="${d.shard || d.atc1}" data-name="${escapeHtml(d.name)}" aria-label="將 ${escapeHtml(d.name)} 加入並排比較" title="加入並排比較">⚖️</button>
+                <button type="button" class="icon-btn ${isFav ? "active" : ""}" data-fav-drug="${d.id}" aria-label="收藏 ${escapeHtml(d.name)}" title="加入我的收藏">${isFav ? "★" : "☆"}</button>
               </div>
             </div>
             <div class="drug-card-meta">
@@ -1132,6 +1148,7 @@
 
   // --- Drug Detail Modal (Pediatric Hub Visual Standard + Live Patient Matching + Full ZH Translation) ---
   async function openDrugModal(drugId, shardKey) {
+    lastFocusEl = document.activeElement;
     modalSectionFilter = "all";
     currentModalTopic = null;
     $("detailModal").classList.add("open");
@@ -1140,59 +1157,28 @@
     $("detailModalBody").innerHTML = '<div style="padding:32px;text-align:center;color:var(--text-muted);">⏳ 正在讀取成人藥典實證專論...</div>';
     $("btnModalCompare").style.display = "inline-flex";
     $("btnModalFav").style.display = "inline-flex";
+    $("btnModalClose")?.focus();
 
     try {
       const detail = await getDrugDetail(drugId, shardKey);
-      if (!detail) throw new Error("找不到該藥品詳細資料");
+      if (!detail || detail._mismatch) {
+        $("detailModalTitle").textContent = "資料對應異常";
+        $("detailModalBody").innerHTML = '<div class="note-box danger">資料對應異常，暫不顯示專論。請重新搜尋或點選正確藥品項目。</div>';
+        return;
+      }
       currentModalDrug = detail;
       renderDrugModal();
-      // Trigger automatic full-sentence Traditional Chinese translation if in zh or bi mode
-      if (displayLang !== "en") {
-        autoTranslateDrugDetail(detail);
-      }
     } catch (err) {
       $("detailModalBody").innerHTML = `<div class="note-box danger">讀取失敗：${escapeHtml(err.message)}</div>`;
     }
   }
 
-  async function autoTranslateDrugDetail(d) {
-    const strings = [];
-    (d.dosing_table || []).forEach((r) => { strings.push(r.ind); strings.push(r.dose); });
-    (d.adj_table || []).forEach((r) => { strings.push(r.cond); strings.push(r.action); });
-    (d.safety_bullets || []).forEach((b) => strings.push(b.text));
-    for (const sd of EXTRA_SECTIONS) {
-      (d.sections[sd.key] || []).forEach((blk) => strings.push(blk.text));
-    }
-    const updated = await translateBatchToZh(strings, [d.name]);
-    if (updated && currentModalDrug && currentModalDrug.id === d.id) {
-      renderDrugModal();
-    }
-  }
-
-  function inferLocalPdfPath(fileObj) {
-    const f = fileObj.file;
-    if (fileObj.source === "DynaMed") {
-      return /^[A-Z]\d{2}[A-Z]{2}\d{2}-/.test(f)
-        ? `C:\\Users\\linea\\.gemini\\antigravity\\scratch\\dynamed-pdf-downloader\\pdfs_atc_2026\\${f}`
-        : `C:\\Users\\linea\\.gemini\\antigravity\\scratch\\dynamed-pdf-downloader\\pdfs\\${f}`;
-    }
-    if (fileObj.source === "UpToDate") {
-      if (f.endsWith(".docx")) return `C:\\Users\\linea\\.gemini\\antigravity\\scratch\\uptodate-pdf-downloader\\docx_atc_2026\\${f}`;
-      if (f.includes("UpToDate_")) return `C:\\Users\\linea\\.gemini\\antigravity\\scratch\\uptodate-pdf-downloader\\pdfs_missing_atc2026\\${f}`;
-      return /^[A-Z]\d{2}[A-Z]{2}\d{2}-/.test(f)
-        ? `C:\\Users\\linea\\.gemini\\antigravity\\scratch\\uptodate-pdf-downloader\\pdfs_atc_2026\\${f}`
-        : `C:\\Users\\linea\\.gemini\\antigravity\\scratch\\uptodate-pdf-downloader\\pdfs\\${f}`;
-    }
-    return `C:\\Users\\linea\\.gemini\\antigravity\\scratch\\micromedex-pdf-downloader\\pdfs_atc_2026\\${f}`;
-  }
-
   function openRawPdfModal(drug, fileObj) {
-    activeRawPdfPath = inferLocalPdfPath(fileObj);
     $("rawPdfModal").classList.add("open");
-    $("rawPdfTitle").textContent = `${fileObj.source} 原檔核對：${fileObj.file}`;
-    $("rawPdfSub").textContent = `本機原檔路徑：${activeRawPdfPath}`;
+    const fmtTag = fileObj.format || (String(fileObj.file || "").toLowerCase().endsWith(".docx") ? "DOCX" : "PDF");
+    $("rawPdfTitle").textContent = `查看英文擷取段落（${fileObj.source} · ${fmtTag}）`;
+    $("rawPdfSub").textContent = `書目來源：${fileObj.source} ｜ 檔名識別：${fileObj.file} ｜ 格式：${fmtTag}`;
 
-    // Collect every verbatim block from this exact file across all sections
     const matchedBlocks = [];
     for (const [sk, blks] of Object.entries(drug.sections || {})) {
       for (const b of blks) {
@@ -1204,7 +1190,7 @@
 
     let html = `
       <div class="note-box info" style="margin-top:0;margin-bottom:14px;">
-        以下為直接從 <code>${escapeHtml(fileObj.file)}</code> 擷取之<strong>未翻譯英文實證原文</strong>；若需於本機開啟完整原始 PDF，請點擊右上角「📋 複製本機原檔路徑」。
+        以下為本系統從 <code>${escapeHtml(fileObj.file)}</code>（${escapeHtml(fmtTag)}）擷取之<strong>英文實證段落</strong>供臨床核對；完整原文請透過所屬機構合法授權資料庫查閱。
       </div>
     `;
     if (matchedBlocks.length) {
@@ -1219,9 +1205,10 @@
         )
         .join("");
     } else {
-      html += '<div class="note-box">此原檔與主來源內容重複已整併，請參閱主專論原文。</div>';
+      html += '<div class="note-box">此來源段落已與主來源整合，請參閱主專論英文原文。</div>';
     }
     $("rawPdfBody").innerHTML = html;
+    $("btnRawPdfClose")?.focus();
   }
 
   function renderDrugModal() {
@@ -1257,11 +1244,16 @@
       ? `<span><b>📏 WHO DDD：</b> ${d.ddd.map((x) => `<span class="badge badge-info">${escapeHtml(x)}</span>`).join(" ")}</span>`
       : "";
 
+    const prohibHtml = d.prohibited_routes && d.prohibited_routes.length
+      ? `<span><b>⛔ 明確禁用途徑：</b> ${d.prohibited_routes.map((r) => `<span class="badge badge-critical">${escapeHtml(r)}</span>`).join(" ")}</span>`
+      : "";
+
     let html = `
       <div class="meta-strip">
         <span><b>🧬 ATC 反查：</b> ${atcBtns}</span>
         ${dddHtml}
-        <span style="margin-left:auto;"><b>💉 途徑：</b> ${routesHtml}</span>
+        <span style="margin-left:auto;"><b>💉 正向途徑：</b> ${routesHtml}</span>
+        ${prohibHtml}
       </div>
     `;
 
@@ -1280,27 +1272,28 @@
       }
     }
 
-    // --- LIVE PATIENT PARAMETER MATCHING BOX ---
+    // --- P0-04: LIVE PATIENT PARAMETER MATCHING BOX (ALL matched rows shown, never silently truncated!) ---
     const adjRows = d.adj_table || [];
     const matchedRows = [];
+    const manualRows = [];
     adjRows.forEach((r, idx) => {
-      const reasons = matchAdjRowToPatient(r, m);
-      if (reasons.length) matchedRows.push({ row: r, idx, reasons });
+      const res = matchAdjRowToPatient(r, m);
+      if (res.matched) matchedRows.push({ row: r, idx, reasons: res.reasons });
+      else if (res.needsManual) manualRows.push({ row: r, idx });
     });
 
     const hasPregMatch = m.preg && d.sections.pregnancy_lactation && d.sections.pregnancy_lactation.length;
     const isCriticalPt = m.crcl < 30 || m.dialysis !== "none" || m.liver === "B" || m.liver === "C" || m.preg;
 
-    if (matchedRows.length || hasPregMatch) {
+    if (matchedRows.length || manualRows.length || hasPregMatch) {
       html += `
         <div class="pt-match-card ${isCriticalPt ? "danger" : "warn"}">
           <div class="pt-match-title">
-            <span>🎯 當前病人參數即時對應建議</span>
-            <span class="badge badge-info">CrCl ${fmt(m.crcl, 0)} mL/min · eGFR ${fmt(m.egfr, 0)} · ${m.age}歲 · ${m.liver === "normal" ? "肝正常" : "Child-Pugh " + m.liver}${m.dialysis !== "none" ? " · " + m.dialysis : ""}${m.preg ? " · 孕哺" : ""}</span>
+            <span>🎯 當前病人參數即時對應核對</span>
+            <span class="badge badge-info">CrCl ${fmt(m.crcl, 1)} mL/min · eGFR ${fmt(m.egfr, 1)} mL/min/1.73 m² · ${m.age}歲 · ${m.liver === "normal" ? "肝正常" : "Child-Pugh " + m.liver}${m.dialysis !== "none" ? " · " + m.dialysis : ""}${m.preg ? " · 孕哺" : ""}</span>
           </div>
           <ul class="bullet-list">
             ${matchedRows
-              .slice(0, 4)
               .map(
                 (mr) => `
               <li>
@@ -1312,8 +1305,13 @@
               )
               .join("")}
             ${
+              manualRows.length
+                ? `<li><span class="badge badge-warning" style="margin-right:6px;">⚠️ 需人工確認</span>另有 ${manualRows.length} 筆腎／肝／透析條件未具明確數值邊界，請核對下方完整調整表。</li>`
+                : ""
+            }
+            ${
               hasPregMatch
-                ? `<li><span class="badge badge-violet" style="margin-right:6px;">🤱 孕哺模式</span>${highlightClinicalText(getLocalizedRaw(d.sections.pregnancy_lactation[0].text.slice(0, 320), displayLang === "en" ? "en" : "zh"))}</li>`
+                ? `<li><span class="badge badge-violet" style="margin-right:6px;">🤱 孕哺模式</span>${highlightClinicalText(getLocalizedRaw(d.sections.pregnancy_lactation[0].text, displayLang === "en" ? "en" : "zh"))}</li>`
                 : ""
             }
           </ul>
@@ -1382,13 +1380,13 @@
               <tbody>
                 ${adjRows
                   .map((r) => {
-                    const reasons = matchAdjRowToPatient(r, m);
-                    const isMatch = reasons.length > 0;
+                    const res = matchAdjRowToPatient(r, m);
+                    const isMatch = res.matched;
                     return `
                     <tr class="${isMatch ? "matched-patient-row" : ""}">
                       <td class="col-cond">
                         ${highlightClinicalText(getLocalizedRaw(r.cond, displayLang === "en" ? "en" : "zh"))}
-                        ${isMatch ? `<div style="margin-top:4px;"><span class="badge badge-ok">✅ 符合當前病人 (${escapeHtml(reasons[0])})</span></div>` : ""}
+                        ${isMatch ? `<div style="margin-top:4px;"><span class="badge badge-ok">✅ ${escapeHtml(res.reasons[0])}</span></div>` : res.needsManual ? `<div style="margin-top:4px;"><span class="badge badge-warning">⚠️ 需人工確認</span></div>` : ""}
                       </td>
                       <td>${renderLocalizedBlock(r.action, displayLang)}</td>
                     </tr>
@@ -1414,13 +1412,15 @@
       `;
     }
 
-    // 4. Extra Clinical Sections (Keep Indications disease names in crisp English!)
+    // 4. Extra Clinical Sections (Keep Indications disease names in crisp English with explicit disclosure!)
     for (const sd of availExtra) {
       if (modalSectionFilter !== "all" && modalSectionFilter !== sd.key) continue;
-      const sectionLang = sd.key === "indications" && displayLang === "zh" ? "en" : displayLang;
+      const forceEnInd = sd.key === "indications" && displayLang === "zh";
+      const sectionLang = forceEnInd ? "en" : displayLang;
       html += `
         <div class="modal-section ${sd.cls}">
           <h3 class="modal-section-title">${sd.icon} ${sd.title}</h3>
+          ${forceEnInd ? '<div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">ℹ️ 適應症與病名依臨床慣例以英文原文呈現。</div>' : ""}
           ${d.sections[sd.key]
             .map(
               (blk) => `
@@ -1435,16 +1435,16 @@
       `;
     }
 
-    // 5. Bottom "對內容有疑慮？直接開啟原檔 PDF 核對" Bar (Pediatric Hub Style!)
+    // 5. Bottom "查看英文擷取段落" Bar (No local disk paths exposed; honest format PDF/DOCX!)
     if (d.files && d.files.length) {
       html += `
         <div class="pdf-links-bar">
-          <strong>📄 對內容有疑慮？直接開啟原檔 PDF 核對：</strong>
+          <strong>📄 查看英文擷取段落（來源書目核對）：</strong>
           ${d.files
-            .slice(0, 6)
             .map((f, i) => {
               const cls = f.source === "UpToDate" ? "utd" : f.source === "Micromedex" ? "mmx" : "";
-              return `<button class="pdf-link-btn ${cls}" data-open-rawpdf="${i}">📄 ${escapeHtml(f.source)} 原檔：${escapeHtml(f.file.replace(/\.(pdf|docx)$/i, ""))} ↗</button>`;
+              const fmtTag = String(f.file || "").toLowerCase().endsWith(".docx") ? "DOCX" : "PDF";
+              return `<button type="button" class="pdf-link-btn ${cls}" data-open-rawpdf="${i}">📄 ${escapeHtml(f.source)} (${fmtTag})：${escapeHtml(f.file.replace(/\.(pdf|docx)$/i, ""))}</button>`;
             })
             .join("")}
         </div>
@@ -1483,17 +1483,20 @@
     $("detailModal").classList.remove("open");
     currentModalDrug = null;
     currentModalTopic = null;
+    if (lastFocusEl && typeof lastFocusEl.focus === "function") lastFocusEl.focus();
   }
 
-  // --- Side-by-Side 3-Drug Comparator ---
+  // --- Side-by-Side 3-Drug Comparator (Full sections, NO 750-char mid-word cut!) ---
   async function renderCompareTab() {
     if (!compareList.length) {
       $("compareContent").innerHTML = `
-        <div class="card" style="text-align:center;padding:40px;color:var(--text-muted);">
+        <div class="card" style="text-align:center;padding:36px;color:var(--text-muted);">
           尚未選擇任何成人藥物。<br/>
-          請回到 <b>「📖 專業成人藥典」</b>，點擊任一藥品卡片右上角的 <b>「⚖️」</b> 按鈕（最多 3 藥），即可在此並排比較成人劑量、腎肝調藥、黑框警訊、交互作用與監測指標！
+          請點擊下方按鈕前往藥典並點擊卡片上的「⚖️」加入比較（最多 3 藥）。<br/>
+          <button type="button" id="btnEmptyPickDrug" class="filter-btn active" style="margin-top:12px;">📖 選擇藥品</button>
         </div>
       `;
+      $("btnEmptyPickDrug")?.addEventListener("click", () => switchTab("formulary"));
       return;
     }
 
@@ -1527,7 +1530,7 @@
                     (d) => `
                   <th style="width:${colW}%">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                      <span style="cursor:pointer;text-decoration:underline;" data-cmp-open="${d.id}" data-cmp-shard="${d.atc1}">${escapeHtml(d.name)}</span>
+                      <span style="cursor:pointer;text-decoration:underline;" data-cmp-open="${d.id}" data-cmp-shard="${d.shard || d.atc1}">${escapeHtml(d.name)}</span>
                       <button class="icon-btn" data-rm-cmp="${d.id}" title="移除">✕</button>
                     </div>
                     <div style="margin-top:4px;">${d.sources.map(sourceBadgeHtml).join(" ")}</div>
@@ -1544,9 +1547,15 @@
                     .map((d) => {
                       if (row.fn) return `<td>${row.fn(d)}</td>`;
                       const blks = d.sections[row.key];
-                      if (!blks || !blks.length) return `<td style="color:var(--text-muted);">—（文獻未特別列載）</td>`;
-                      const snippet = blks[0].text.slice(0, 750) + (blks[0].text.length > 750 ? " ..." : "");
-                      return `<td>${renderLocalizedBlock(snippet, displayLang)}</td>`;
+                      if (!blks || !blks.length) return `<td style="color:var(--text-muted);">未收錄</td>`;
+                      // Show ALL sources without arbitrary 750-char mid-word slicing!
+                      const fullTxt = blks.map((b) => `[${b.source}] ${b.text}`).join("\n");
+                      const shortTxt = trimCompleteSentence(fullTxt, 520);
+                      const isLong = fullTxt.length > shortTxt.length + 20;
+                      return `<td>
+                        ${renderLocalizedBlock(shortTxt, displayLang)}
+                        ${isLong ? `<details style="margin-top:6px;"><summary style="cursor:pointer;color:var(--primary);font-weight:700;font-size:12px;">展開完整內容（共 ${blks.length} 個來源）</summary><div style="margin-top:6px;">${renderLocalizedBlock(fullTxt, displayLang)}</div></details>` : ""}
+                      </td>`;
                     })
                     .join("");
                   return `<tr><td class="row-lbl">${row.lbl}</td>${cells}</tr>`;
@@ -1600,9 +1609,9 @@
   function renderTopicGrid() {
     const q = topicQuery.trim().toLowerCase();
     const filtered = TOPICS.filter((t) => {
-      if (activeTopicCat !== "全部" && t.category !== activeTopicCat) return false;
+      if (activeTopicCat !== "全部" && !(t.categories || [t.category]).includes(activeTopicCat)) return false;
       if (q) {
-        const hay = `${t.title} ${t.category} ${t.code} ${t.overview}`.toLowerCase();
+        const hay = `${t.title} ${(t.categories || [t.category]).join(" ")} ${(t.aliases || [t.code]).join(" ")} ${t.overview} ${t.evaluation || ""} ${t.management || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1625,7 +1634,9 @@
         <div class="drug-card-meta">
           <span class="badge badge-info">${escapeHtml(t.category)}</span>
           ${t.code ? `<span class="badge badge-cat">${escapeHtml(t.code)}</span>` : ""}
-          ${t.updated ? `<span class="badge badge-cat">Updated ${escapeHtml(t.updated)}</span>` : ""}
+          <span class="badge badge-cat">${t.updated ? "Updated " + escapeHtml(t.updated) : "來源日期待核對"}</span>
+          ${t.cross_age ? '<span class="badge badge-warning">跨年齡主題</span>' : ""}
+          ${t.table_quarantined ? '<span class="badge badge-critical">表格核對中</span>' : ""}
         </div>
         <div class="drug-card-snip">${escapeHtml(t.overview.slice(0, 180))}</div>
         <div class="drug-card-foot">
@@ -1651,30 +1662,30 @@
   }
 
   function openTopicModal(t) {
+    lastFocusEl = document.activeElement;
     currentModalDrug = null;
     currentModalTopic = t;
     $("detailModal").classList.add("open");
     $("btnModalCompare").style.display = "none";
     $("btnModalFav").style.display = "none";
     renderTopicModalContent();
-    if (displayLang !== "en") {
-      translateBatchToZh([t.overview, t.evaluation, t.management]).then((upd) => {
-        if (upd && currentModalTopic && currentModalTopic.id === t.id) renderTopicModalContent();
-      });
-    }
+    $("btnModalClose")?.focus();
   }
 
   function renderTopicModalContent() {
     const t = currentModalTopic;
     if (!t) return;
     $("detailModalTitle").textContent = t.title;
-    $("detailModalSub").textContent = `DynaMed 成人臨床指引 · ${t.category}${t.updated ? " · Updated " + t.updated : ""}`;
+    $("detailModalSub").textContent = `資料庫臨床指引摘要 · ${(t.categories || [t.category]).join(" / ")} · ${t.updated ? "Updated " + t.updated : "來源日期待核對"}`;
 
     let html = "";
+    if (t.table_quarantined) {
+      html += `<div class="note-box danger" style="margin-top:0;margin-bottom:12px;"><strong>⚠️ 此表欄位對應待核對，暫不提供用藥建議。</strong>請透過授權原檔查閱原始表格。</div>`;
+    }
     if (t.overview) {
       html += `
         <div class="modal-section ok">
-          <h3 class="modal-section-title">🎯 Overview &amp; Recommendations（總覽與實證建議）</h3>
+          <h3 class="modal-section-title">🎯 Overview &amp; Recommendations（總覽與建議）</h3>
           ${renderRichBulletCards(t.overview, displayLang)}
         </div>
       `;
@@ -1690,26 +1701,20 @@
     if (t.management) {
       html += `
         <div class="modal-section adj">
-          <h3 class="modal-section-title">💊 Management &amp; Treatment（實證治療與處置）</h3>
+          <h3 class="modal-section-title">💊 Management &amp; Treatment（處置與治療摘要）</h3>
           ${renderRichBulletCards(t.management, displayLang)}
         </div>
       `;
     }
+    if (t.missing_sections && t.missing_sections.length) {
+      html += `<div class="note-box">ℹ️ 本摘要未收錄段落：${escapeHtml(t.missing_sections.join("、"))}（可能原文無此章節或待補）。</div>`;
+    }
     html += `
-      <div class="pdf-links-bar">
-        <strong>📄 原檔 PDF 核對：</strong>
-        <button class="pdf-link-btn" id="btnTopicCopyPdf">📄 DynaMed 原檔：${escapeHtml(t.filename)}（點擊複製本機路徑）</button>
+      <div class="source-tag">
+        <b>書目來源：</b>DynaMed · <code>${escapeHtml(t.filename)}</code>${t.citation_meta ? `<br/>${escapeHtml(t.citation_meta)}` : ""}
       </div>
     `;
     $("detailModalBody").innerHTML = html;
-    const copyBtn = $("btnTopicCopyPdf");
-    if (copyBtn) {
-      copyBtn.addEventListener("click", () => {
-        const p = `C:\\Users\\linea\\.gemini\\antigravity\\scratch\\dynamed-pdf-downloader\\pdfs_clinical_topics\\${t.filename}`;
-        navigator.clipboard?.writeText(p);
-        copyBtn.textContent = "✅ 已複製本機 PDF 路徑！";
-      });
-    }
   }
 
   // --- Adult Clinical Calculators ---
@@ -1891,24 +1896,33 @@
     try { localStorage.setItem("cpa_formulary_lang", lang); } catch (_) {}
     document.querySelectorAll("#modalLangGroup [data-mlang]").forEach((b) => b.classList.toggle("active", b.dataset.mlang === lang));
     document.querySelectorAll("#cmpLangGroup [data-lang]").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
-    if (currentModalDrug) {
-      renderDrugModal();
-      if (lang !== "en") autoTranslateDrugDetail(currentModalDrug);
-    } else if (currentModalTopic) {
-      renderTopicModalContent();
-      if (lang !== "en") {
-        translateBatchToZh([currentModalTopic.overview, currentModalTopic.evaluation, currentModalTopic.management]).then((u) => {
-          if (u && currentModalTopic) renderTopicModalContent();
-        });
-      }
-    }
+    if (currentModalDrug) renderDrugModal();
+    else if (currentModalTopic) renderTopicModalContent();
     renderCompareTab();
   }
 
-  function switchTab(tabName) {
-    document.querySelectorAll(".nav-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabName));
-    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tabName}`));
+  const VALID_TABS = new Set(["formulary", "rxcheck", "compare", "topics", "calc"]);
+  function switchTab(tabName, pushUrl = true) {
+    const safeTab = VALID_TABS.has(tabName) ? tabName : "formulary";
+    document.querySelectorAll(".nav-tab").forEach((b) => {
+      const act = b.dataset.tab === safeTab;
+      b.classList.toggle("active", act);
+      b.setAttribute("aria-selected", act ? "true" : "false");
+    });
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${safeTab}`));
+    // Hide floating compare tray when already on Compare tab so it never covers the table!
+    const tray = $("compareTray");
+    if (tray) tray.style.display = safeTab === "compare" ? "none" : "";
+    if (pushUrl) {
+      const u = new URL(location.href);
+      u.searchParams.set("tab", safeTab);
+      history.pushState({ tab: safeTab }, "", u.toString());
+    }
   }
+  window.addEventListener("popstate", () => {
+    const p = new URLSearchParams(location.search).get("tab") || "formulary";
+    switchTab(p, false);
+  });
 
   function syncPatientFromExternal(obj) {
     if (obj.age) { pt.age = obj.age; $("ptAge").value = obj.age; }
@@ -1992,6 +2006,7 @@
     $("btnAtcCompareTop3").addEventListener("click", () => {
       const top3 = getFilteredDrugs().slice(0, 3);
       if (!top3.length) return;
+      if (compareList.length > 0 && !confirm(`目前比較清單已有 ${compareList.length} 藥，確定覆蓋為目前同類前 ${top3.length} 藥嗎？`)) return;
       compareList = top3.map((d) => ({ id: d.id, atc1: d.shard || d.atc1, name: d.name }));
       savePersist();
       updateFavAndCompareBadges();
@@ -2045,15 +2060,9 @@
     $("detailModal").addEventListener("click", (e) => {
       if (e.target === $("detailModal")) closeDetailModal();
     });
-    $("btnRawPdfClose").addEventListener("click", () => $("rawPdfModal").classList.remove("open"));
-    $("rawPdfModal").addEventListener("click", (e) => {
+    $("btnRawPdfClose")?.addEventListener("click", () => $("rawPdfModal").classList.remove("open"));
+    $("rawPdfModal")?.addEventListener("click", (e) => {
       if (e.target === $("rawPdfModal")) $("rawPdfModal").classList.remove("open");
-    });
-    $("btnCopyPdfPath").addEventListener("click", () => {
-      if (!activeRawPdfPath) return;
-      navigator.clipboard?.writeText(activeRawPdfPath);
-      $("btnCopyPdfPath").textContent = "✅ 已複製路徑！";
-      setTimeout(() => ($("btnCopyPdfPath").textContent = "📋 複製本機原檔路徑"), 1800);
     });
 
     document.addEventListener("keydown", (e) => {

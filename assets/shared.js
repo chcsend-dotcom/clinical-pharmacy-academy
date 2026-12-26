@@ -20,6 +20,20 @@
     safeSet('cpa2_theme', next);
   };
 
+  // P1-09: Safe Markdown **bold** -> <strong> and uniform A–D option prefixing (preserving species like A. baumannii)
+  function renderSafeBold(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
+  }
+
+  function formatOptionWithLetter(opt, oi) {
+    const raw = String(opt || '').trim();
+    const letter = String.fromCharCode(65 + oi);
+    // Strip only confirmed existing option letter prefix (A./B)/C、 etc.), NEVER strip binomial species like "A. baumannii" or "C. difficile"
+    const cleaned = raw.replace(/^[A-Da-d][\.\)）、](?!\s*[a-z]{2,}\b)\s*/, '').trim();
+    return `${letter}. ${renderSafeBold(cleaned)}`;
+  }
+
   window.initAcademyModuleV2 = function (cfg) {
     const modId = cfg.id;
     // Record module view/click safely
@@ -30,29 +44,53 @@
       safeSet('cpa2_clicks', JSON.stringify(clicks));
     } catch (e) {}
     const storageKey = 'cpa2_mod_' + modId;
-    let saved = { stages: [1], sopDone: false, quizAns: {}, caseAns: {} };
+    let saved = { visitedStages: [1], completedStages: [], sopDone: false, sopChecks: [], quizAns: {}, caseAns: {} };
     try {
       const raw = safeGet(storageKey);
-      if (raw) saved = Object.assign(saved, JSON.parse(raw));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        saved = Object.assign(saved, parsed);
+        // Do NOT promote legacy browse-only `stages` array into `completedStages`!
+        if (!Array.isArray(parsed.visitedStages) && Array.isArray(parsed.stages)) {
+          saved.visitedStages = parsed.stages;
+        }
+        if (!Array.isArray(parsed.completedStages)) {
+          saved.completedStages = [];
+        }
+      }
     } catch (e) {}
 
-    const completedStages = new Set(saved.stages || [1]);
+    const visitedStages = new Set(saved.visitedStages || [1]);
+    const completedStages = new Set(saved.completedStages || []);
+    function updateProgressBar() {
+      const pct = Math.round((completedStages.size / 6) * 100);
+      const bar = document.getElementById('progress-bar');
+      const lbl = document.getElementById('progress-label');
+      if (bar) bar.style.width = pct + '%';
+      if (lbl) lbl.textContent = completedStages.size + ' / 6';
+    }
     function persist() {
-      saved.stages = Array.from(completedStages);
+      saved.visitedStages = Array.from(visitedStages);
+      saved.completedStages = Array.from(completedStages);
+      saved.stages = saved.completedStages; // keep backward-compatible key synced strictly to completedStages
       safeSet(storageKey, JSON.stringify(saved));
+      updateProgressBar();
       try {
         window.parent.postMessage({
           type: 'cpa2_progress',
           id: modId,
-          stages: saved.stages,
+          stages: saved.completedStages,
+          visitedStages: saved.visitedStages,
+          sopDone: !!saved.sopDone,
           answered: Object.keys(saved.quizAns || {}).length
         }, '*');
       } catch (e) {}
     }
 
     // ==================== 6-STAGE NAVIGATION ====================
+    // V2-D: goStage ONLY records visitedStages; NEVER auto-completes stages on mere browsing!
     window.goStage = function (n) {
-      completedStages.add(n);
+      visitedStages.add(n);
       persist();
       for (let i = 1; i <= 6; i++) {
         const panel = document.getElementById('stage-' + i);
@@ -65,35 +103,45 @@
           else btn.classList.remove('bg-[var(--content)]');
         }
       }
-      const pct = Math.round((completedStages.size / 6) * 100);
-      const bar = document.getElementById('progress-bar');
-      const lbl = document.getElementById('progress-label');
-      if (bar) bar.style.width = pct + '%';
-      if (lbl) lbl.textContent = completedStages.size + ' / 6';
+      updateProgressBar();
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
     };
 
     window.completeAndNext = function (n) {
       completedStages.add(n);
+      visitedStages.add(n);
       persist();
       window.goStage(Math.min(6, n + 1));
     };
 
-    // ==================== STAGE 4: SOP CHECKLIST ====================
+    // ==================== STAGE 4: SOP CHECKLIST (Per-item persisted + recomputed on EVERY change!) ====================
     const chks = document.querySelectorAll('.sop-chk');
     if (chks.length) {
+      const updateSopState = (shouldPersist) => {
+        const states = Array.from(chks).map(c => !!c.checked);
+        const done = states.filter(Boolean).length;
+        const allDone = done === chks.length && chks.length > 0;
+        const el = document.getElementById('sop-status');
+        if (el) {
+          el.textContent = allDone
+            ? `✅ 已完成全部 ${chks.length} 項臨床藥師查房安全檢核！`
+            : `已檢核：${done} / ${chks.length} 項（勾選全部完成查房訓練）`;
+          el.style.color = allDone ? 'var(--success)' : 'var(--muted-foreground)';
+        }
+        saved.sopChecks = states;
+        saved.sopDone = allDone;
+        if (allDone) completedStages.add(4);
+        else completedStages.delete(4);
+        if (shouldPersist) persist();
+        else updateProgressBar();
+      };
+      // Restore saved per-checkbox states on load
+      if (Array.isArray(saved.sopChecks) && saved.sopChecks.length === chks.length) {
+        chks.forEach((chk, idx) => { chk.checked = !!saved.sopChecks[idx]; });
+      }
+      updateSopState(false);
       chks.forEach(chk => {
-        chk.addEventListener('change', () => {
-          const done = document.querySelectorAll('.sop-chk:checked').length;
-          const el = document.getElementById('sop-status');
-          if (el) {
-            el.textContent = done === chks.length
-              ? `✅ 已完成全部 ${chks.length} 項臨床藥師查房安全檢核！`
-              : `已檢核：${done} / ${chks.length} 項（勾選全部完成查房訓練）`;
-            el.style.color = done === chks.length ? 'var(--success)' : 'var(--muted-foreground)';
-          }
-          if (done === chks.length) { saved.sopDone = true; persist(); }
-        });
+        chk.addEventListener('change', () => updateSopState(true));
       });
     }
 
@@ -149,7 +197,7 @@
 
       box.innerHTML = `
         <div class="p-3.5 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/30 text-xs sm:text-sm space-y-1">
-          <div class="font-bold text-[var(--primary)]">🏥 ${c.label}：${c.summary}</div>
+          <div class="font-bold text-[var(--primary)]">🏥 ${renderSafeBold(c.label)}：${renderSafeBold(c.summary)}</div>
           <div class="text-[var(--muted-foreground)]">共 ${c.steps.length} 關漸進演練，作答後立即解鎖下一關並顯示主治藥師詳解。</div>
         </div>
         ${c.steps.slice(0, unlocked).map((st, si) => {
@@ -157,8 +205,8 @@
           const isCorrect = picked === st.ans;
           return `
             <div class="p-4 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-3">
-              <div class="font-bold text-sm text-[var(--primary)]">${st.title}</div>
-              <p class="text-xs sm:text-sm text-[var(--foreground)] leading-relaxed">${st.vignette}</p>
+              <div class="font-bold text-sm text-[var(--primary)]">${renderSafeBold(st.title)}</div>
+              <p class="text-xs sm:text-sm text-[var(--foreground)] leading-relaxed">${renderSafeBold(st.vignette)}</p>
               <div class="space-y-2 text-xs">
                 ${st.opts.map((o, oi) => {
                   let cls = 'bg-[var(--card)] border-[var(--border)] hover:border-[var(--primary)]';
@@ -166,10 +214,10 @@
                     if (oi === st.ans) cls = 'bg-[var(--success)]/15 border-[var(--success)] font-bold';
                     else if (oi === picked) cls = 'bg-[var(--error)]/15 border-[var(--error)]';
                   }
-                  return `<button type="button" onclick="pickCaseStep(${activeCaseIdx},${si},${oi})" class="w-full text-left p-2.5 rounded-lg border ${cls} cursor-pointer">${o}</button>`;
+                  return `<button type="button" onclick="pickCaseStep(${activeCaseIdx},${si},${oi})" class="w-full text-left p-2.5 rounded-lg border ${cls} cursor-pointer">${formatOptionWithLetter(o, oi)}</button>`;
                 }).join('')}
               </div>
-              ${picked !== undefined ? `<div onclick="openCaseStepExplainer(${activeCaseIdx},${si})" class="cpa-explainable p-3 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs leading-relaxed"><div>${isCorrect ? '✅ <strong>判斷正確！</strong> ' : '❌ <strong>差一點！主治藥師解析：</strong> '}${st.feedback}</div><div class="cpa-explain-chip">🔍 點擊放大・超白話逐項詳解（滑鼠移出自動還原）</div></div>` : ''}
+              ${picked !== undefined ? `<div onclick="openCaseStepExplainer(${activeCaseIdx},${si})" class="cpa-explainable p-3 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs leading-relaxed"><div>${isCorrect ? '✅ <strong>判斷正確！</strong> ' : '❌ <strong>差一點！主治藥師解析：</strong> '}${renderSafeBold(st.feedback)}</div><div class="cpa-explain-chip">🔍 點擊放大・超白話逐項詳解（滑鼠移出自動還原）</div></div>` : ''}
             </div>
           `;
         }).join('')}
@@ -278,7 +326,7 @@
               <span class="px-2 py-0.5 rounded font-mono font-bold ${isL1 ? 'bg-[var(--primary)]/15 text-[var(--primary)]' : 'bg-[var(--error)]/15 text-[var(--error)]'}">${q.lvl}</span>
               <span class="font-mono text-[var(--muted-foreground)]">#${i + 1}</span>
             </div>
-            <div class="font-bold text-sm text-[var(--foreground)]">${q.q}</div>
+            <div class="font-bold text-sm text-[var(--foreground)]">${renderSafeBold(q.q)}</div>
             <div class="space-y-1.5">
               ${q.opts.map((o, oi) => {
                 let cls = 'bg-[var(--card)] border-[var(--border)] hover:border-[var(--primary)]';
@@ -286,10 +334,10 @@
                   if (oi === q.ans) cls = 'bg-[var(--success)]/15 border-[var(--success)] font-bold';
                   else if (oi === picked) cls = 'bg-[var(--error)]/15 border-[var(--error)]';
                 }
-                return `<button type="button" onclick="pickQuiz(${i},${oi})" class="w-full text-left p-2.5 rounded-lg border ${cls} cursor-pointer">${o}</button>`;
+                return `<button type="button" onclick="pickQuiz(${i},${oi})" class="w-full text-left p-2.5 rounded-lg border ${cls} cursor-pointer">${formatOptionWithLetter(o, oi)}</button>`;
               }).join('')}
             </div>
-            ${picked !== undefined ? `<div onclick="openQuizExplainer(${i})" class="cpa-explainable p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] leading-relaxed"><div><strong class="${picked === q.ans ? 'text-[var(--success)]' : 'text-[var(--error)]'}">${picked === q.ans ? '✔ 答對了！' : '✖ 再想一下：'}</strong> ${q.exp}</div><div class="cpa-explain-chip">🔍 點擊放大・超白話逐選項詳解（滑鼠移出自動還原）</div></div>` : ''}
+            ${picked !== undefined ? `<div onclick="openQuizExplainer(${i})" class="cpa-explainable p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] leading-relaxed"><div><strong class="${picked === q.ans ? 'text-[var(--success)]' : 'text-[var(--error)]'}">${picked === q.ans ? '✔ 答對了！' : '✖ 再想一下：'}</strong> ${renderSafeBold(q.exp)}</div><div class="cpa-explain-chip">🔍 點擊放大・超白話逐選項詳解（滑鼠移出自動還原）</div></div>` : ''}
           </div>
         `;
       }).join('');
@@ -419,12 +467,12 @@
       const c = cases[ci];
       if (!c || !c.steps[si]) return;
       const st = c.steps[si];
-      const correctOpt = st.opts[st.ans] || '';
-      const plain = st.deepFeedback || (deepCases && deepCases[ci] && deepCases[ci][si]) || `<p>${st.feedback}</p>`;
+      const correctOpt = formatOptionWithLetter(st.opts[st.ans] || '', st.ans);
+      const plain = renderSafeBold(st.deepFeedback || (deepCases && deepCases[ci] && deepCases[ci][si]) || `<p>${st.feedback}</p>`);
       window.openFloatingExplainer({
         badge: `Stage 5 漸進病例｜${c.label}`,
         title: st.title,
-        originalHtml: `<div><strong>情境題幹：</strong>${st.vignette}</div><div class="mt-2"><strong>✅ 正確答案：</strong>${correctOpt}</div>`,
+        originalHtml: `<div><strong>情境題幹：</strong>${renderSafeBold(st.vignette)}</div><div class="mt-2"><strong>✅ 正確答案：</strong>${correctOpt}</div>`,
         plainHtml: plain
       });
     };
@@ -433,12 +481,12 @@
     window.openQuizExplainer = function (i) {
       const q = quizzes[i];
       if (!q) return;
-      const correctOpt = q.opts[q.ans] || '';
-      const plain = q.deepExp || (deepQuizzes && deepQuizzes[i]) || `<p>${q.exp}</p>`;
+      const correctOpt = formatOptionWithLetter(q.opts[q.ans] || '', q.ans);
+      const plain = renderSafeBold(q.deepExp || (deepQuizzes && deepQuizzes[i]) || `<p>${q.exp}</p>`);
       window.openFloatingExplainer({
         badge: `Stage 6 專科題庫 #${i + 1}｜${q.lvl}`,
         title: q.q,
-        originalHtml: `<div><strong>✅ 正確答案：</strong>${correctOpt}</div><div class="mt-2"><strong>精簡解析：</strong>${q.exp}</div>`,
+        originalHtml: `<div><strong>✅ 正確答案：</strong>${correctOpt}</div><div class="mt-2"><strong>精簡解析：</strong>${renderSafeBold(q.exp)}</div>`,
         plainHtml: plain
       });
     };

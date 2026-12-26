@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>專業成人臨床藥典與實證指引總站｜臨床藥師手把手培訓學院</title>
+  <title>成人臨床藥典與指引摘要｜臨床藥師培訓學院</title>
   <link rel="stylesheet" href="assets/formulary.css" />
 </head>
 <body>
@@ -11,32 +11,33 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-icon">Rx</div>
-        <div>
-          <h1>專業成人臨床藥典與實證決策總站</h1>
-          <small id="corpusSubtitle">嚴格依據 DynaMed・UpToDate・Micromedex 成人實證文獻建置（完全排除小兒）</small>
+        <div class="brand-icon" aria-hidden="true">Rx</div>
+        <div class="brand-text">
+          <h1>成人臨床藥典與指引摘要</h1>
+          <small id="corpusSubtitle">依本機成人實證資料庫摘要建置（臨床決策仍須核對原檔仿單與指引）</small>
         </div>
       </div>
 
       <div class="search-wrap">
-        <input id="globalSearch" class="search-input" type="text" placeholder="🔍 全站秒搜：英文成分名 / 商品名 / ATC 碼 (C09AA, J01DD) / 藥理分類 / 成人臨床指引..." autocomplete="off" />
-        <button id="searchClear" class="search-clear" title="清除">✕</button>
-        <div id="searchDropdown" class="search-results-dropdown"></div>
+        <label for="globalSearch" class="sr-only">全站搜尋藥品成分、商品名、ATC 碼或臨床指引</label>
+        <input id="globalSearch" class="search-input" type="search" placeholder="🔍 全站秒搜：成分名 / 商品名 / ATC 碼 (C09AA, J01DD) / 指引摘要..." autocomplete="off" />
+        <button type="button" id="searchClear" class="search-clear" aria-label="清除搜尋">✕</button>
+        <div id="searchDropdown" class="search-results-dropdown" role="listbox"></div>
       </div>
 
       <div class="header-actions">
         <a href="index.html" class="btn-top" title="返回 52 科臨床藥師培訓學院">🎓 52科培訓學院</a>
-        <button id="btnFavToggle" class="btn-top" title="檢視已收藏的常用藥籤">⭐ 常用藥籤 <span class="ver-pill" id="favCountPill">0</span></button>
-        <button id="btnTheme" class="btn-top" title="切換明亮／深色版面">🌙 深色模式</button>
+        <button type="button" id="btnFavToggle" class="btn-top" title="檢視我的收藏">⭐ 我的收藏 <span class="ver-pill" id="favCountPill">0</span></button>
+        <button type="button" id="btnTheme" class="btn-top" title="切換明亮／深色版面">🌙 深色模式</button>
       </div>
     </div>
   </header>
 
   <!-- Live Adult Patient Parameter Bar -->
-  <section class="patient-bar">
+  <section class="patient-bar" aria-label="成人病人參數列">
     <div class="patient-bar-inner">
       <div class="param-group">
-        <label for="ptAge">👤 年齡</label>
+        <label for="ptAge">👤 年齡 (yr)</label>
         <input id="ptAge" class="param-input" type="number" min="18" max="115" value="65" />
       </div>
       <div class="param-group">
@@ -47,15 +48,15 @@
         </select>
       </div>
       <div class="param-group">
-        <label for="ptWeight">體重(kg)</label>
+        <label for="ptWeight">體重 (kg)</label>
         <input id="ptWeight" class="param-input" type="number" min="30" max="250" step="1" value="70" />
       </div>
       <div class="param-group">
-        <label for="ptHeight">身高(cm)</label>
+        <label for="ptHeight">身高 (cm)</label>
         <input id="ptHeight" class="param-input" type="number" min="120" max="220" step="1" value="170" />
       </div>
       <div class="param-group">
-        <label for="ptScr">SCr</label>
+        <label for="ptScr">SCr (mg/dL)</label>
         <input id="ptScr" class="param-input" type="number" min="0.2" max="18" step="0.1" value="1.0" />
       </div>
       <div class="param-group">
@@ -89,12 +90,12 @@
   </section>
 
   <!-- Navigation Tabs -->
-  <nav class="nav-tabs" id="navTabs">
-    <button class="nav-tab active" data-tab="formulary">📖 專業成人藥典＋ATC反查 <span class="tab-badge" id="badgeDrugs">載入中...</span></button>
-    <button class="nav-tab" data-tab="rxcheck">🩺 Medi-Span 級處方與檢驗判讀 <span class="tab-badge" style="background:#059669;color:#fff;">7大引擎</span></button>
-    <button class="nav-tab" data-tab="compare">⚖️ 成人藥品並排比較器 <span class="tab-badge" id="badgeCompare">0 / 3</span></button>
-    <button class="nav-tab" data-tab="topics">📚 成人臨床指引實證庫 <span class="tab-badge" id="badgeTopics">載入中...</span></button>
-    <button class="nav-tab" data-tab="calc">🧮 MDCalc 級臨床計算機 <span class="tab-badge" style="background:#7c3aed;color:#fff;">22+</span></button>
+  <nav class="nav-tabs" id="navTabs" role="tablist" aria-label="主要功能分頁">
+    <button type="button" class="nav-tab active" role="tab" aria-selected="true" data-tab="formulary">📖 藥典與 ATC <span class="tab-badge" id="badgeDrugs">載入中</span></button>
+    <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="rxcheck">🩺 處方判讀</button>
+    <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="compare">⚖️ 藥品比較 <span class="tab-badge" id="badgeCompare">0 / 3</span></button>
+    <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="topics">📚 指引摘要 <span class="tab-badge" id="badgeTopics">載入中</span></button>
+    <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="calc">🧮 計算機 <span class="tab-badge">22</span></button>
   </nav>
 
   <!-- Main Workspace -->
@@ -107,9 +108,9 @@
           <span id="atcBannerText"></span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          <button class="filter-btn" id="btnAtcExpand3" title="擴大至 ATC 第3碼藥理大類">🔎 擴大至 ATC 3碼大類</button>
-          <button class="filter-btn" id="btnAtcCompareTop3" title="將目前同類前3藥加入並排比較">⚖️ 一鍵比較前 3 藥</button>
-          <button class="filter-btn active" id="btnClearAtc">✕ 清除 ATC 篩選</button>
+          <button type="button" class="filter-btn" id="btnAtcExpand3" title="擴大至 ATC 第 3 層（前 4 碼）">🔎 擴大至 ATC 第 3 層（前 4 碼）</button>
+          <button type="button" class="filter-btn" id="btnAtcCompareTop3" title="將目前同類前 3 藥加入並排比較">⚖️ 比較目前前 3 藥</button>
+          <button type="button" class="filter-btn active" id="btnClearAtc">✕ 清除 ATC 篩選</button>
         </div>
       </div>
 
@@ -118,21 +119,22 @@
 
       <!-- Clinical Safety & Feature Filter Chips -->
       <div class="filter-bar" id="flagFilterBar">
-        <span style="font-size:12px;font-weight:700;color:var(--text-muted);margin-right:4px;">臨床快篩：</span>
-        <button class="filter-btn flag-danger" data-flag="bbw">🚨 黑框警訊 (Boxed Warning)</button>
-        <button class="filter-btn flag-warn" data-flag="renal">🧪 需腎臟調藥</button>
-        <button class="filter-btn flag-warn" data-flag="hepatic">🫀 需肝臟調藥</button>
-        <button class="filter-btn flag-violet" data-flag="preg">🤱 孕哺安全資料</button>
-        <button class="filter-btn flag-ok" data-flag="tdm">⚡ 具 TDM / 治療監測</button>
-        <button class="filter-btn" data-flag="iv">💉 針劑 (IV / Injection)</button>
-        <button class="filter-btn" data-flag="multi">📚 多源交叉驗證 (≥2實證源)</button>
-        <button class="filter-btn" data-flag="fav">⭐ 僅看常用藥籤</button>
+        <span style="font-size:12px;font-weight:700;color:var(--text-muted);margin-right:4px;">資料快篩：</span>
+        <button type="button" class="filter-btn flag-danger" data-flag="bbw">🚨 黑框警訊</button>
+        <button type="button" class="filter-btn flag-warn" data-flag="renal">🧪 有腎功能相關資料</button>
+        <button type="button" class="filter-btn flag-warn" data-flag="hepatic">🫀 有肝功能相關資料</button>
+        <button type="button" class="filter-btn flag-violet" data-flag="preg">🤱 孕哺相關資料</button>
+        <button type="button" class="filter-btn flag-ok" data-flag="tdm">⚡ 具 TDM 監測詞</button>
+        <button type="button" class="filter-btn" data-flag="iv">💉 針劑 (IV / Injection)</button>
+        <button type="button" class="filter-btn" data-flag="multi">📚 收錄至少 2 個來源</button>
+        <button type="button" class="filter-btn" data-flag="fav">⭐ 僅看我的收藏</button>
       </div>
 
       <div class="panel-toolbar">
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:1;">
-          <input id="drugLocalFilter" class="search-input" style="max-width:420px;" placeholder="篩選成人藥典（英文成分、商品名、ATC 碼、適應症關鍵字）..." />
-          <select id="routeFilter" class="param-select" title="依給藥途徑篩選">
+          <label for="drugLocalFilter" class="sr-only">篩選藥典</label>
+          <input id="drugLocalFilter" class="search-input" style="max-width:420px;" placeholder="篩選成人藥典（英文成分、商品名、ATC 碼、別名如 Paracetamol）..." />
+          <select id="routeFilter" class="param-select" aria-label="依正向給藥途徑篩選">
             <option value="">全部途徑</option>
             <option value="Oral">Oral (口服)</option>
             <option value="Intravenous">Intravenous (靜脈)</option>
@@ -140,10 +142,13 @@
             <option value="Subcutaneous">Subcutaneous (皮下)</option>
             <option value="Topical">Topical (外用)</option>
             <option value="Ophthalmic">Ophthalmic (眼科)</option>
-            <option value="Inhalation">Inhalation (吸入)</option>
-            <option value="Intranasal">Intranasal (鼻噴)</option>
+            <option value="Inhalation">Inhalation (經口吸入)</option>
+            <option value="Intranasal">Intranasal (鼻用)</option>
+            <option value="Vaginal">Vaginal (陰道)</option>
+            <option value="Rectal">Rectal (直腸)</option>
+            <option value="Transdermal">Transdermal (貼片)</option>
           </select>
-          <span id="drugCountLabel" style="font-size:12.5px;color:var(--text-muted);font-weight:700;"></span>
+          <span id="drugCountLabel" aria-live="polite" style="font-size:12.5px;color:var(--text-muted);font-weight:700;"></span>
         </div>
         <div class="seg-group" id="drugSortGroup" title="切換藥典排列方式">
           <button class="seg-btn active" data-sort="name">🔤 成分名 (A–Z)</button>
@@ -267,8 +272,8 @@
     <section id="tab-calc" class="tab-panel">
       <div class="panel-toolbar" style="margin-bottom:10px;">
         <div>
-          <h2 style="margin:0;font-size:16.5px;color:var(--primary-dark);">🧮 MDCalc 級成人臨床計算機總庫（22 項實證公式・即時連動病人參數與成人藥典）</h2>
-          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">所有公式皆依國際原著與 MDCalc 標準精確驗算（含 R-Ratio 肝毒性評估、MELD 3.0、CHA₂DS₂-VASc、HAS-BLED、Naranjo ADR、4Ts HIT、ABG 五步等），計算結果直接串接本庫藥典與指引。</div>
+          <h2 style="margin:0;font-size:16.5px;color:var(--primary-dark);">🧮 成人臨床計算機總庫（22 項常用臨床公式・連動上方病人參數與藥典）</h2>
+          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">涵蓋肝膽 DILI（R-Ratio、MELD 3.0、Child-Pugh、FIB-4）、腎臟酸鹼電解質、抗凝血栓、抗菌藥估算與 ADR 評估；輸入留空或無效時將清除輸出。</div>
         </div>
       </div>
       <div class="filter-bar" id="mdcalcCatBar">
@@ -330,17 +335,16 @@
     </div>
   </div>
 
-  <!-- Verbatim Original PDF Evidence Viewer Modal -->
-  <div id="rawPdfModal" class="modal-overlay" role="dialog" aria-modal="true" style="z-index:600;">
+  <!-- Verbatim Original Extracted Text Viewer Modal (No local disk paths exposed!) -->
+  <div id="rawPdfModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="rawPdfTitle" style="z-index:600;">
     <div class="modal-dialog" style="max-width:900px;">
       <div class="modal-header">
         <div>
-          <h2 id="rawPdfTitle" class="modal-title">原檔 PDF 實證全文核對</h2>
+          <h2 id="rawPdfTitle" class="modal-title">查看英文擷取段落</h2>
           <div id="rawPdfSub" class="modal-sub"></div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
-          <button id="btnCopyPdfPath" class="modal-head-btn">📋 複製本機原檔路徑</button>
-          <button id="btnRawPdfClose" class="modal-close" title="關閉">✕</button>
+          <button type="button" id="btnRawPdfClose" class="modal-close" aria-label="關閉">✕</button>
         </div>
       </div>
       <div id="rawPdfBody" class="modal-body"></div>

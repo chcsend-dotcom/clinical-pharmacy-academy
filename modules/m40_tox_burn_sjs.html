@@ -511,23 +511,56 @@
     }
 
     function calcToxBurn() {
-      const wt = Math.max(10, Number(document.getElementById('tx-wt').value) || 70);
-      const tbsa = Math.min(100, Math.max(1, Number(document.getElementById('tx-tbsa').value) || 40));
-      const mult = Number(document.getElementById('tx-mult').value) || 4;
-      const hrs = Math.min(7.5, Math.max(0, Number(document.getElementById('tx-hrs').value) || 0));
-      const given = Math.max(0, Number(document.getElementById('tx-given').value) || 0);
+      const readT = (id) => {
+        const raw = String(document.getElementById(id).value ?? '').trim();
+        if (raw === '') return null;
+        const n = Number(raw);
+        return Number.isFinite(n) ? n : null;
+      };
+      const wt = readT('tx-wt');
+      const tbsa = readT('tx-tbsa');
+      const mult = readT('tx-mult');
+      const hrs = readT('tx-hrs');
+      const given = readT('tx-given');
+
+      if (wt === null || wt <= 0 || tbsa === null || tbsa < 0 || tbsa > 100 || mult === null || mult <= 0 || hrs === null || hrs < 0 || hrs > 24 || given === null || given < 0) {
+        document.getElementById('tx-out-total').textContent = '--';
+        document.getElementById('tx-out-first8').textContent = '請輸入有效體重 (>0)、%TBSA (0–100)、已過時間 (0–24h) 與已給液量 (≥0)';
+        document.getElementById('tx-out-next16').textContent = '--';
+        document.getElementById('tx-out-antidotes').innerHTML = '';
+        return;
+      }
 
       const total24 = Math.round(mult * wt * tbsa);
       const half = Math.round(total24 / 2);
-      const remHrs = Math.max(0.5, 8 - hrs);
-      const remFirst8 = Math.max(0, half - given);
-      const rateFirst8 = Math.round(remFirst8 / remHrs);
-      const rateNext16 = Math.round(half / 16);
       const targetUop = Math.round(wt * 0.5);
 
       document.getElementById('tx-out-total').textContent = `${total24.toLocaleString()} mL LR（尿量目標 ${targetUop} mL/hr）`;
-      document.getElementById('tx-out-first8').textContent = `剩 ${remFirst8.toLocaleString()} mL / ${remHrs}h → ${rateFirst8.toLocaleString()} mL/hr`;
-      document.getElementById('tx-out-next16').textContent = `${rateNext16.toLocaleString()} mL/hr（＞48h 進 ARC 高代謝期須加量抗生素）`;
+      if (tbsa === 0) {
+        document.getElementById('tx-out-first8').textContent = '0 mL（TBSA = 0%，無需 Parkland 燒傷復甦補液）';
+        document.getElementById('tx-out-next16').textContent = '0 mL/hr';
+      } else if (hrs >= 8) {
+        // First 8h phase already elapsed — NEVER compute catch-up bolus rate for elapsed phase!
+        document.getElementById('tx-out-first8').textContent = `前 8 小時階段已過（已逾 ${hrs}h，不可追趕補算過期時段）`;
+        if (hrs >= 24) {
+          document.getElementById('tx-out-next16').textContent = '前 24 小時復甦期已結束，改依尿量與血流動力維持';
+        } else {
+          const rem16Hrs = 24 - hrs;
+          const excessOverFirst8 = Math.max(0, given - half);
+          const rem16Vol = Math.max(0, half - excessOverFirst8);
+          const rateRem16 = Math.round(rem16Vol / rem16Hrs);
+          document.getElementById('tx-out-next16').textContent = `後 16h 階段剩 ${rem16Vol.toLocaleString()} mL / ${rem16Hrs}h → ${rateRem16.toLocaleString()} mL/hr（＞48h 進 ARC 須加量抗生素）`;
+        }
+      } else {
+        const remHrs = 8 - hrs;
+        const remFirst8 = Math.max(0, half - given);
+        const rateFirst8 = Math.round(remFirst8 / remHrs);
+        const excessOverFirst8 = Math.max(0, given - half);
+        const rem16Vol = Math.max(0, half - excessOverFirst8);
+        const rateNext16 = Math.round(rem16Vol / 16);
+        document.getElementById('tx-out-first8').textContent = `剩 ${remFirst8.toLocaleString()} mL / ${remHrs}h → ${rateFirst8.toLocaleString()} mL/hr`;
+        document.getElementById('tx-out-next16').textContent = `${rateNext16.toLocaleString()} mL/hr（＞48h 進 ARC 高代謝期須加量抗生素）`;
+      }
 
       // Antidote dosing by weight
       const hietBolus = Math.round(wt * 1);

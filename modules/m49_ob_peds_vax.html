@@ -560,20 +560,25 @@
           `✔ 若母親孕期未打 Abrysvo 或分娩距施打 ＜14 天，RSV 季新生兒改給長效單株抗體 <strong>Nirsevimab</strong>。<br />` +
           `${immuno ? '🚨 嚴重免疫低下（或母親第三孕期用 Infliximab/Adalimumab）：禁用 BCG 與輪狀病毒活性疫苗！' : '✔ 依兒童常規時程追蹤五合一、PCV 與卡介苗。'}`;
       } else if (grp === 'child') {
-        const amoxLow = Math.round(wt * 80);
-        const amoxHigh = Math.round(wt * 90);
-        const amoxBidLow = Math.min(1500, Math.round(amoxLow / 2));
-        const amoxBidHigh = Math.min(2000, Math.round(amoxHigh / 2));
-        const acetMin = Math.round(wt * 10);
-        const acetMax = Math.round(wt * 15);
-        const ibuMin = Math.round(wt * 5);
-        const ibuMax = Math.round(wt * 10);
+        const theoDailyLow = Math.round(wt * 80);
+        const theoDailyHigh = Math.round(wt * 90);
+        const amoxBidLow = Math.min(1500, Math.round(theoDailyLow / 2));
+        const amoxBidHigh = Math.min(2000, Math.round(theoDailyHigh / 2));
+        const finalDailyLow = amoxBidLow * 2;
+        const finalDailyHigh = amoxBidHigh * 2;
+        const capNote = (finalDailyLow < theoDailyLow || finalDailyHigh < theoDailyHigh)
+          ? `（理論值 ${theoDailyLow}–${theoDailyHigh} mg/day，依成人/兒科單次上限封頂後實際總日量 <strong>${finalDailyLow}–${finalDailyHigh} mg/day</strong>）`
+          : `（總日量 <strong>${finalDailyLow}–${finalDailyHigh} mg/day</strong>）`;
+        const acetMin = Math.min(650, Math.round(wt * 10));
+        const acetMax = Math.min(1000, Math.round(wt * 15));
+        const ibuMin = Math.min(400, Math.round(wt * 5));
+        const ibuMax = Math.min(600, Math.round(wt * 10));
         redHtml =
           `🚨 <strong>兒童兩大致命紅線</strong>：① 病毒/流感發燒<strong>禁 Aspirin</strong>（Reye's syndrome）② <strong>＜12 歲絕對禁 Codeine / Tramadol</strong>（CYP2D6 超快代謝呼吸抑制）！<br />` +
           `${age < 8 ? '✖ ＜8 歲一般避 Tetracyclines（惟 Doxycycline ≤21 天治立克次體/萊姆病例外）。' : '✔ ≥8 歲可用 Doxycycline；＜18 歲扁桃腺術後仍禁 Codeine/Tramadol。'}`;
         doseHtml =
-          `• <strong>AOM 高劑量 Amoxicillin（80–90 mg/kg/day 分 BID）</strong>：體重 ${wt} kg ＝ 每日 ${amoxLow}–${amoxHigh} mg → <strong>每次 ${amoxBidLow}–${amoxBidHigh} mg PO BID</strong>（合併結膜炎/30天內用過改 Amox-Clav）。<br />` +
-          `• 退燒：Acetaminophen <strong>${acetMin}–${acetMax} mg q4–6h</strong>；Ibuprofen <strong>${ibuMin}–${ibuMax} mg q6–8h</strong>（≥6 個月大適用）。`;
+          `• <strong>AOM 高劑量 Amoxicillin（80–90 mg/kg/day 分 BID）</strong>：體重 ${wt} kg → <strong>每次 ${amoxBidLow}–${amoxBidHigh} mg PO BID</strong> ${capNote}（合併結膜炎/30天內用過改 Amox-Clav）。<br />` +
+          `• 退燒：Acetaminophen <strong>${acetMin}–${acetMax} mg q4–6h</strong>（單次上限 1,000 mg）；Ibuprofen <strong>${ibuMin}–${ibuMax} mg q6–8h</strong>（≥6 個月大適用）。`;
         vaxHtml =
           `${immuno ? '🚨 <strong>嚴重免疫低下禁用活性疫苗（MMR、水痘、LAIV）！</strong>' : '✔ 依兒科常規補齊 MMR、水痘、PCV、五合一與每年流感疫苗。'}<br />` +
           `✔ ${age >= 9 ? '滿 9 歲起可評估 <strong>9 價 HPV 疫苗</strong>（＜15 歲 2 劑，免疫低下需 3 劑）。' : '滿 6 個月以上每年施打非活性流感疫苗。'}`;
