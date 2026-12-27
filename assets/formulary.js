@@ -467,10 +467,27 @@
     return false;
   }
 
-  function getLocalizedRaw(raw, lang = displayLang) {
+  function resolveZhText(raw, prebuiltZh = "") {
+    if (prebuiltZh && typeof prebuiltZh === "string") {
+      const cleaned = toTraditionalZh(prebuiltZh).trim();
+      if (cleaned && cleaned !== String(raw || "").trim() && /[\u4e00-\u9fff]/.test(cleaned)) {
+        return cleaned;
+      }
+    }
+    const cached = getCachedZh(raw);
+    if (cached) {
+      const cleaned = toTraditionalZh(cached).trim();
+      if (cleaned && cleaned !== String(raw || "").trim() && /[\u4e00-\u9fff]/.test(cleaned)) {
+        return cleaned;
+      }
+    }
+    return "";
+  }
+
+  function getLocalizedRaw(raw, lang = displayLang, prebuiltZh = "") {
     if (!raw) return "";
     if (lang === "en") return raw;
-    return toTraditionalZh(getCachedZh(raw) || quickZhFallback(raw));
+    return resolveZhText(raw, prebuiltZh) || toTraditionalZh(quickZhFallback(raw));
   }
 
   // Clinical Syntax Highlighter (Pediatric Hub Style — rich bold/color/chips so text is scannable!)
@@ -526,32 +543,30 @@
       .filter((s) => s.length >= 1 && /[A-Za-z0-9\u4e00-\u9fff]/.test(s));
   }
 
-  function hasDistinctZhTranslation(raw) {
+  function hasDistinctZhTranslation(raw, prebuiltZh = "") {
     if (!raw) return false;
-    const cached = getCachedZh(raw);
-    if (!cached) return false;
-    const zh = toTraditionalZh(cached).trim();
-    return zh !== String(raw).trim() && /[\u4e00-\u9fff]/.test(zh);
+    return !!resolveZhText(raw, prebuiltZh);
   }
 
-  function renderRichBulletCards(rawText, lang = displayLang) {
+  function renderRichBulletCards(rawText, lang = displayLang, prebuiltZh = "") {
     if (lang === "bi") {
       const enItems = splitClinicalPoints(rawText);
       const enHtml = enItems.length
         ? `<ul class="bullet-list">${enItems.map((it) => `<li>${highlightClinicalText(it)}</li>`).join("")}</ul>`
         : highlightClinicalText(rawText);
-      if (!hasDistinctZhTranslation(rawText)) {
+      const zhResolved = resolveZhText(rawText, prebuiltZh);
+      if (!zhResolved) {
         return `
           <div class="bilingual-col">
-            <div class="bilingual-col-lbl">🇺🇸 English 實證原文（本機離線模式：暫無本機譯文，不外傳機翻）</div>
+            <div class="bilingual-col-lbl">🇺🇸 English 實證原文（本機離線模式：此段落暫無本機譯文，不外傳機翻）</div>
             ${enHtml}
           </div>
         `;
       }
-      const zhItems = splitClinicalPoints(getLocalizedRaw(rawText, "zh"));
+      const zhItems = splitClinicalPoints(zhResolved);
       const zhHtml = zhItems.length
         ? `<ul class="bullet-list">${zhItems.map((it) => `<li>${highlightClinicalText(it)}</li>`).join("")}</ul>`
-        : highlightClinicalText(getLocalizedRaw(rawText, "zh"));
+        : highlightClinicalText(zhResolved);
       return `
         <div class="bilingual-grid">
           <div class="bilingual-col">
@@ -565,20 +580,21 @@
         </div>
       `;
     }
-    const text = lang === "en" ? String(rawText || "") : getLocalizedRaw(rawText, "zh");
+    const text = lang === "en" ? String(rawText || "") : getLocalizedRaw(rawText, "zh", prebuiltZh);
     const items = splitClinicalPoints(text);
-    if (!items.length) return `<div class="source-text">${renderLocalizedBlock(rawText, lang)}</div>`;
+    if (!items.length) return `<div class="source-text">${renderLocalizedBlock(rawText, lang, prebuiltZh)}</div>`;
     return `<ul class="bullet-list">${items.map((it) => `<li>${highlightClinicalText(it)}</li>`).join("")}</ul>`;
   }
 
-  function renderLocalizedBlock(raw, lang = displayLang) {
+  function renderLocalizedBlock(raw, lang = displayLang, prebuiltZh = "") {
     if (!raw) return "";
     if (lang === "en") return highlightClinicalText(raw);
-    if (lang === "zh") return highlightClinicalText(getLocalizedRaw(raw, "zh"));
-    if (!hasDistinctZhTranslation(raw)) {
+    if (lang === "zh") return highlightClinicalText(getLocalizedRaw(raw, "zh", prebuiltZh));
+    const zhResolved = resolveZhText(raw, prebuiltZh);
+    if (!zhResolved) {
       return `
         <div class="bilingual-col">
-          <div class="bilingual-col-lbl">🇺🇸 English 實證原文（暫無本機譯文，不外傳機翻）</div>
+          <div class="bilingual-col-lbl">🇺🇸 English 實證原文（此段落暫無本機譯文，不外傳機翻）</div>
           <div>${highlightClinicalText(raw)}</div>
         </div>
       `;
@@ -587,7 +603,7 @@
       <div class="bilingual-grid">
         <div class="bilingual-col">
           <div class="bilingual-col-lbl">🇹🇼 繁體中文對照</div>
-          <div>${highlightClinicalText(getLocalizedRaw(raw, "zh"))}</div>
+          <div>${highlightClinicalText(zhResolved)}</div>
         </div>
         <div class="bilingual-col">
           <div class="bilingual-col-lbl">🇺🇸 English 原文</div>
@@ -1012,7 +1028,7 @@
               ${atcHtml}
               ${routeHtml}
             </div>
-            ${d.snip ? `<div class="drug-card-snip">${escapeHtml(d.snip)}</div>` : ""}
+            ${d.snip ? `<div class="drug-card-snip">${escapeHtml(displayLang === "en" ? d.snip : (d.snip_zh || d.snip))}</div>` : ""}
             <div class="drug-card-meta">${flagPills.join(" ")}</div>
             <div class="drug-card-foot">
               <div>${srcHtml}</div>
@@ -1319,8 +1335,8 @@
                 (mr) => `
               <li>
                 <span class="badge badge-ok" style="margin-right:6px;">✅ ${escapeHtml(mr.reasons.join(" / "))}</span>
-                <b>${escapeHtml(getLocalizedRaw(mr.row.cond, displayLang === "en" ? "en" : "zh"))}：</b>
-                ${highlightClinicalText(getLocalizedRaw(mr.row.action, displayLang === "en" ? "en" : "zh"))}
+                <b>${escapeHtml(getLocalizedRaw(mr.row.cond, displayLang === "en" ? "en" : "zh", mr.row.cond_zh))}：</b>
+                ${highlightClinicalText(getLocalizedRaw(mr.row.action, displayLang === "en" ? "en" : "zh", mr.row.action_zh))}
               </li>
             `
               )
@@ -1373,7 +1389,7 @@
                   <tr>
                     <td class="col-ind">${escapeHtml(r.ind)}</td>
                     <td class="col-route"><span class="badge badge-info">${escapeHtml(r.route)}</span></td>
-                    <td>${renderLocalizedBlock(r.dose, displayLang)}</td>
+                    <td>${renderLocalizedBlock(r.dose, displayLang, r.dose_zh)}</td>
                   </tr>
                 `
                   )
@@ -1406,10 +1422,10 @@
                     return `
                     <tr class="${isMatch ? "matched-patient-row" : ""}">
                       <td class="col-cond">
-                        ${highlightClinicalText(getLocalizedRaw(r.cond, displayLang === "en" ? "en" : "zh"))}
+                        ${highlightClinicalText(getLocalizedRaw(r.cond, displayLang === "en" ? "en" : "zh", r.cond_zh))}
                         ${isMatch ? `<div style="margin-top:4px;"><span class="badge badge-ok">✅ ${escapeHtml(res.reasons[0])}</span></div>` : res.needsManual ? `<div style="margin-top:4px;"><span class="badge badge-warning">⚠️ 需人工確認</span></div>` : ""}
                       </td>
-                      <td>${renderLocalizedBlock(r.action, displayLang)}</td>
+                      <td>${renderLocalizedBlock(r.action, displayLang, r.action_zh)}</td>
                     </tr>
                   `;
                   })
@@ -1427,7 +1443,7 @@
         <div class="modal-section safety">
           <h3 class="modal-section-title">⚠️ ${isZh ? "黑框警訊、禁忌症與成人安全警訊" : "Boxed Warnings, Contraindications & Safety Alerts"}</h3>
           <ul class="bullet-list">
-            ${d.safety_bullets.map((b) => `<li>${renderLocalizedBlock(b.text, displayLang)}</li>`).join("")}
+            ${d.safety_bullets.map((b) => `<li>${renderLocalizedBlock(b.text, displayLang, b.text_zh)}</li>`).join("")}
           </ul>
         </div>
       `;
@@ -1447,7 +1463,7 @@
               (blk) => `
             <div style="margin-bottom:10px;">
               <div style="margin-bottom:6px;">${sourceBadgeHtml(blk.source)}</div>
-              ${renderRichBulletCards(blk.text, sectionLang)}
+              ${renderRichBulletCards(blk.text, sectionLang, blk.text_zh)}
             </div>
           `
             )
@@ -1669,7 +1685,7 @@
           <span class="badge badge-cat">DOCX</span>
           ${item.updated ? `<span class="badge badge-cat">${escapeHtml(item.updated)}</span>` : ""}
         </div>
-        <div class="drug-card-snip">${escapeHtml(item.snip)}</div>
+        <div class="drug-card-snip">${escapeHtml(displayLang === "en" ? item.snip : (item.snip_zh || item.snip))}</div>
         <div class="drug-card-foot">
           <span>${escapeHtml(item.panel_en)}</span>
           <span style="color:var(--primary);font-weight:700;">開啟判讀流程 →</span>
@@ -1735,22 +1751,40 @@
 
     for (const sec of lab.sections || []) {
       const cls = /algorithm|approach|evaluation/i.test(sec.heading) ? "eval" : /reference|range/i.test(sec.heading) ? "ok" : /pitfall|limit|interf/i.test(sec.heading) ? "adj" : "";
-      html += `<div class="modal-section ${cls}"><h3 class="modal-section-title">🔬 ${escapeHtml(sec.heading)}</h3>`;
+      const hZh = sec.heading_zh || "";
+      const headingHtml = displayLang === "en" || !hZh
+        ? escapeHtml(sec.heading)
+        : displayLang === "zh"
+          ? escapeHtml(hZh)
+          : `${escapeHtml(hZh)} <small style="font-weight:500;opacity:0.8;">(${escapeHtml(sec.heading)})</small>`;
+      html += `<div class="modal-section ${cls}"><h3 class="modal-section-title">🔬 ${headingHtml}</h3>`;
       if (sec.paragraphs && sec.paragraphs.length) {
-        html += `<ul class="bullet-list">${sec.paragraphs.map((p) => `<li>${highlightClinicalText(p)}</li>`).join("")}</ul>`;
+        const pZhArr = sec.paragraphs_zh || [];
+        html += `<ul class="bullet-list">${sec.paragraphs.map((p, idx) => `<li>${renderLocalizedBlock(p, displayLang, pZhArr[idx] || "")}</li>`).join("")}</ul>`;
       }
       for (const tbl of sec.tables || []) {
         if (tbl.quarantined) {
           html += `<div class="note-box danger">⚠️ 此表格欄位對應異常，已安全隔離不予展示，請查閱授權原檔。</div>`;
           continue;
         }
-        html += `<div class="lab-table-wrap"><table class="lab-table"><thead><tr>${tbl.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>`;
-        for (const r of tbl.rows || []) {
-          html += `<tr>${r.map((c) => `<td>${highlightClinicalText(c)}</td>`).join("")}</tr>`;
-        }
+        const hZhArr = tbl.headers_zh || [];
+        const rZhArr = tbl.rows_zh || [];
+        const fnZhArr = tbl.footnotes_zh || [];
+        html += `<div class="lab-table-wrap"><table class="lab-table"><thead><tr>${tbl.headers.map((h, hi) => {
+          const hz = hZhArr[hi] || "";
+          const lbl = displayLang === "en" || !hz ? escapeHtml(h) : displayLang === "zh" ? escapeHtml(hz) : `${escapeHtml(hz)}<br/><small style="opacity:0.75;">${escapeHtml(h)}</small>`;
+          return `<th>${lbl}</th>`;
+        }).join("")}</tr></thead><tbody>`;
+        (tbl.rows || []).forEach((r, ri) => {
+          const rz = rZhArr[ri] || [];
+          html += `<tr>${r.map((c, ci) => {
+            const cz = rz[ci] || "";
+            return `<td>${cz ? renderLocalizedBlock(c, displayLang, cz) : highlightClinicalText(c)}</td>`;
+          }).join("")}</tr>`;
+        });
         html += `</tbody></table>`;
         if (tbl.footnotes && tbl.footnotes.length) {
-          html += `<div class="lab-fn">${tbl.footnotes.map((fn) => escapeHtml(fn)).join("<br/>")}</div>`;
+          html += `<div class="lab-fn">${tbl.footnotes.map((fn, fi) => renderLocalizedBlock(fn, displayLang, fnZhArr[fi] || "")).join("<br/>")}</div>`;
         }
         html += `</div>`;
       }
@@ -1891,7 +1925,7 @@
           <span class="badge badge-cat">${t.updated ? "Updated " + escapeHtml(t.updated) : "來源日期待核對"}</span>
           ${t.cross_age ? '<span class="badge badge-warning">跨年齡主題</span>' : ""}
         </div>
-        <div class="drug-card-snip">${escapeHtml(t.snip)}</div>
+        <div class="drug-card-snip">${escapeHtml(displayLang === "en" ? t.snip : (t.snip_zh || t.snip))}</div>
         <div class="drug-card-foot">
           <span style="font-size:11.5px;color:var(--text-muted);">${[t.has_eval ? "Eval" : "", t.has_mgmt ? "Mgmt" : ""].filter(Boolean).join(" · ") || "Overview"}</span>
           <span style="color:var(--primary);font-weight:700;">開啟專論摘要 →</span>
@@ -1974,7 +2008,7 @@
       html += `
         <div class="modal-section ok">
           <h3 class="modal-section-title">🎯 Overview &amp; Recommendations（總覽與建議）</h3>
-          ${renderRichBulletCards(t.overview, displayLang)}
+          ${renderRichBulletCards(t.overview, displayLang, t.overview_zh)}
         </div>
       `;
     }
@@ -1982,7 +2016,7 @@
       html += `
         <div class="modal-section eval">
           <h3 class="modal-section-title">🔬 Evaluation &amp; Diagnosis（臨床評估與診斷）</h3>
-          ${renderRichBulletCards(t.evaluation, displayLang)}
+          ${renderRichBulletCards(t.evaluation, displayLang, t.evaluation_zh)}
         </div>
       `;
     }
@@ -1990,7 +2024,7 @@
       html += `
         <div class="modal-section adj">
           <h3 class="modal-section-title">💊 Management &amp; Treatment（處置與治療摘要）</h3>
-          ${renderRichBulletCards(t.management, displayLang)}
+          ${renderRichBulletCards(t.management, displayLang, t.management_zh)}
         </div>
       `;
     }
@@ -2209,6 +2243,9 @@
     if (currentModalDrug) renderDrugModal();
     else if (currentModalLab) renderLabModalContent();
     else if (currentModalTopic) renderTopicModalContent();
+    if (DRUG_INDEX.length) renderDrugGrid();
+    if (LABS_INDEX.length) renderLabGrid();
+    if (TOPICS.length) renderTopicGrid();
     renderCompareTab();
   }
 
