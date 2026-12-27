@@ -105,11 +105,58 @@
       const xmlFile = zip.file("word/document.xml");
       if (!xmlFile) throw new Error("無效的 .docx 檔案（找不到 word/document.xml）");
       const doc = new DOMParser().parseFromString(await xmlFile.async("string"), "application/xml");
-      const paras = [...doc.getElementsByTagName("w:p")]
-        .map((p) => [...p.getElementsByTagName("w:t")].map((t) => t.textContent || "").join(""))
-        .filter((x) => x.trim());
-      if (!paras.length) throw new Error("Word 檔案內無可讀取文字");
-      return { text: paras.join("\n"), meta: `Word (.docx) 共 ${paras.length} 段` };
+      const body = doc.getElementsByTagName("w:body")[0];
+      if (!body) throw new Error("Word 檔案缺少 w:body 內容");
+
+      // Table-aware DOCX reader: preserves document order and expands w:gridSpan (colspan) & w:vMerge (rowspan)
+      const lines = [];
+      let tableCount = 0;
+      for (const child of [...body.childNodes]) {
+        const tag = child.nodeName;
+        if (tag === "w:p") {
+          const t = [...child.getElementsByTagName("w:t")].map((n) => n.textContent || "").join("").trim();
+          if (t) lines.push(t);
+        } else if (tag === "w:tbl") {
+          tableCount++;
+          const prevRow = [];
+          const trs = [...child.childNodes].filter((n) => n.nodeName === "w:tr");
+          for (const tr of trs) {
+            const rowCells = [];
+            let colIdx = 0;
+            const tcs = [...tr.childNodes].filter((n) => n.nodeName === "w:tc");
+            for (const tc of tcs) {
+              const tcPr = [...tc.childNodes].find((n) => n.nodeName === "w:tcPr");
+              let span = 1;
+              let vmerge = null;
+              if (tcPr) {
+                const gs = [...tcPr.childNodes].find((n) => n.nodeName === "w:gridSpan");
+                if (gs) span = Math.max(1, parseInt(gs.getAttribute("w:val") || "1", 10) || 1);
+                const vm = [...tcPr.childNodes].find((n) => n.nodeName === "w:vMerge");
+                if (vm) vmerge = vm.getAttribute("w:val") || "continue";
+              }
+              let cellTxt = [...tc.getElementsByTagName("w:p")]
+                .map((p) => [...p.getElementsByTagName("w:t")].map((n) => n.textContent || "").join("").trim())
+                .filter(Boolean)
+                .join(" ")
+                .trim();
+              if (vmerge === "continue" && !cellTxt && colIdx < prevRow.length) {
+                cellTxt = prevRow[colIdx];
+              }
+              for (let k = 0; k < span; k++) {
+                rowCells.push(cellTxt);
+                colIdx++;
+              }
+            }
+            if (rowCells.some((c) => c)) {
+              lines.push(rowCells.filter(Boolean).join(" | "));
+              prevRow.length = 0;
+              prevRow.push(...rowCells);
+            }
+          }
+        }
+      }
+      if (!lines.length) throw new Error("Word 檔案內無可讀取文字");
+      return { text: lines.join("\n"), meta: `Word (.docx) 共 ${lines.length} 行（含 ${tableCount} 個表格，已展開合併儲存格）` };
     }
     if (ext === "pdf") {
       if (!window.pdfjsLib) throw new Error("PDF 解析模組尚未載入完成");
@@ -532,33 +579,36 @@
       }
     }
 
-    // 2. Lab Findings
+    // 2. Lab Findings (cross-linked to both UpToDate Lab Interpretation Monographs & DynaMed Disease Topics!)
+    const labs = typeof api.getLabs === "function" ? api.getLabs() : [];
     const findTopic = (kw) => topics.find((t) => t.title.toLowerCase().includes(kw.toLowerCase()));
+    const findLab = (kw) => labs.find((l) => l.title.toLowerCase().includes(kw.toLowerCase()));
     if (effMetrics.dialysis !== "none" || (crcl !== null && crcl < 30)) {
       reportModel.labFindings.push({
         sev: "danger",
         title: `重度腎功能不全 / 透析 (${crcl !== null ? "CrCl " + fmt(crcl, 1) + " mL/min" : ""}${effMetrics.dialysis !== "none" ? " · " + effMetrics.dialysis : ""})`,
         detail: "所有經腎排除藥物皆須核對減量、延長間隔或禁用條件。",
         topic: findTopic("acute kidney injury") || findTopic("chronic kidney disease"),
+        lab: findLab("creatinine"),
         calcId: "calc-fena",
         calcLabel: "🧪 開啟 FENa / AKI 計算機",
       });
     } else if (crcl !== null && crcl < 60) {
-      reportModel.labFindings.push({ sev: "warn", title: `中度腎功能不全 (CrCl ${fmt(crcl, 1)} mL/min)`, detail: "多數經腎排除抗菌藥與抗凝劑須依 CrCl 調整。", topic: findTopic("chronic kidney disease") });
+      reportModel.labFindings.push({ sev: "warn", title: `中度腎功能不全 (CrCl ${fmt(crcl, 1)} mL/min)`, detail: "多數經腎排除抗菌藥與抗凝劑須依 CrCl 調整。", topic: findTopic("chronic kidney disease"), lab: findLab("creatinine") });
     }
     if (parsed.alt !== null && parsed.alp !== null && (parsed.alt > 40 || parsed.alp > 120)) {
       const rVal = (parsed.alt / 40) / (parsed.alp / 120);
       const rType = rVal >= 5 ? "肝細胞型 (Hepatocellular)" : rVal <= 2 ? "膽汁鬱積型 (Cholestatic)" : "混合型 (Mixed)";
-      reportModel.labFindings.push({ sev: "danger", title: `肝指數異常 — R-Ratio = ${fmt(rVal, 2)}（${rType}）`, detail: `依 ALT ${parsed.alt} (ULN 40) 與 ALP ${parsed.alp} (ULN 120) 估算；建議核對肝毒性藥物。`, topic: findTopic("abnormal liver"), calcId: "calc-rratio", calcLabel: "🫀 開啟 R-Ratio 計算機" });
+      reportModel.labFindings.push({ sev: "danger", title: `肝指數異常 — R-Ratio = ${fmt(rVal, 2)}（${rType}）`, detail: `依 ALT ${parsed.alt} (ULN 40) 與 ALP ${parsed.alp} (ULN 120) 估算；建議核對肝毒性藥物。`, topic: findTopic("drug-induced liver") || findTopic("liver injury"), lab: findLab("abnormal liver panel") || findLab("alkaline phosphatase") || findLab("aminotransferase"), calcId: "calc-rratio", calcLabel: "🫀 開啟 R-Ratio 計算機" });
     }
-    if (parsed.k !== null && parsed.k >= 5.5) reportModel.labFindings.push({ sev: "danger", title: `高血鉀危急值 (K⁺ = ${parsed.k} mEq/L)`, detail: "檢視保鉀利尿劑、ACEi/ARB、NSAID、TMP-SMX 並評估心電圖與降鉀處置。", topic: findTopic("hyperkalemia") });
-    if (parsed.na !== null && parsed.na < 135) reportModel.labFindings.push({ sev: "warn", title: `低血鈉 (Na⁺ = ${parsed.na} mEq/L)`, detail: "評估體液狀態與可能引起低血鈉之藥物。", topic: findTopic("hyponatremia") });
+    if (parsed.k !== null && parsed.k >= 5.5) reportModel.labFindings.push({ sev: "danger", title: `高血鉀危急值 (K⁺ = ${parsed.k} mEq/L)`, detail: "檢視保鉀利尿劑、ACEi/ARB、NSAID、TMP-SMX 並評估心電圖與降鉀處置。", topic: findTopic("hyperkalemia"), lab: findLab("high potassium") || findLab("potassium") });
+    if (parsed.na !== null && parsed.na < 135) reportModel.labFindings.push({ sev: "warn", title: `低血鈉 (Na⁺ = ${parsed.na} mEq/L)`, detail: "評估體液狀態與可能引起低血鈉之藥物。", topic: findTopic("hyponatremia"), lab: findLab("low sodium") || findLab("sodium") });
     if (parsed.ca !== null && parsed.alb !== null) {
       const corrCa = parsed.ca + 0.8 * (4.0 - parsed.alb);
-      reportModel.labFindings.push({ sev: corrCa < 8.5 || corrCa > 10.5 ? "warn" : "ok", title: `校正血鈣 = ${fmt(corrCa, 2)} mg/dL（總 Ca ${parsed.ca} / Albumin ${parsed.alb} g/dL）`, detail: corrCa < 8.5 ? "校正後偏低。" : corrCa > 10.5 ? "校正後偏高。" : "白蛋白校正後落於正常範圍（8.5–10.5 mg/dL）。" });
+      reportModel.labFindings.push({ sev: corrCa < 8.5 || corrCa > 10.5 ? "warn" : "ok", title: `校正血鈣 = ${fmt(corrCa, 2)} mg/dL（總 Ca ${parsed.ca} / Albumin ${parsed.alb} g/dL）`, detail: corrCa < 8.5 ? "校正後偏低。" : corrCa > 10.5 ? "校正後偏高。" : "白蛋白校正後落於正常範圍（8.5–10.5 mg/dL）。", lab: corrCa < 8.5 ? findLab("low calcium") : corrCa > 10.5 ? findLab("high calcium") : null });
     }
-    if (parsed.plt !== null && parsed.plt < 150000) reportModel.labFindings.push({ sev: parsed.plt < 100000 ? "danger" : "warn", title: `血小板低下 (Plt = ${parsed.plt.toLocaleString()} /μL)`, detail: "警覺出血風險與藥物誘發血小板低下。", topic: findTopic("thrombocytopenia"), calcId: "calc-4ts", calcLabel: "🩸 開啟 4Ts HIT 評分" });
-    if (parsed.hb !== null && parsed.hb < 10) reportModel.labFindings.push({ sev: "warn", title: `貧血 (Hb = ${parsed.hb} g/dL)`, detail: "併用抗凝劑或 NSAID 須密切追蹤出血徵象。", topic: findTopic("anemia in adults") });
+    if (parsed.plt !== null && parsed.plt < 150000) reportModel.labFindings.push({ sev: parsed.plt < 100000 ? "danger" : "warn", title: `血小板低下 (Plt = ${parsed.plt.toLocaleString()} /μL)`, detail: "警覺出血風險與藥物誘發血小板低下。", topic: findTopic("thrombocytopenia"), lab: findLab("low platelet") || findLab("platelet"), calcId: "calc-4ts", calcLabel: "🩸 開啟 4Ts HIT 評分" });
+    if (parsed.hb !== null && parsed.hb < 10) reportModel.labFindings.push({ sev: "warn", title: `貧血 (Hb = ${parsed.hb} g/dL)`, detail: "併用抗凝劑或 NSAID 須密切追蹤出血徵象。", topic: findTopic("anemia in adults") || findTopic("anemia"), lab: findLab("low hemoglobin") || findLab("iron profile") });
     if (parsed.vancTrough !== null && parsed.vancTrough > 20) reportModel.labFindings.push({ sev: "danger", title: `Vancomycin Trough 過高 (${parsed.vancTrough} mcg/mL)`, detail: "腎毒性風險增加，建議評估暫停下劑並以 AUC/MIC 400–600 重新導引。", calcId: "calc-vanc", calcLabel: "💉 開啟 Vancomycin 計算機" });
 
     // 3. Duplicate ingredient orders (same drug multiple lines) & Duplicate ATC4
@@ -663,7 +713,8 @@
               <strong>${lf.sev === "danger" ? "🚨" : lf.sev === "warn" ? "⚠️" : "✅"} ${esc(lf.title)}</strong>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 ${lf.calcId ? `<button type="button" class="badge badge-violet" style="cursor:pointer;" data-open-calc="${lf.calcId}">${esc(lf.calcLabel)}</button>` : ""}
-                ${lf.topic ? `<button type="button" class="badge badge-atc" data-rx-topic="${esc(lf.topic.id)}">📚 指引摘要：${esc(lf.topic.title)}</button>` : ""}
+                ${lf.lab ? `<button type="button" class="badge badge-info" style="cursor:pointer;" data-rx-lab="${esc(lf.lab.id)}" data-rx-lpanel="${esc(lf.lab.panel)}">🔬 檢驗個論：${esc(lf.lab.title.slice(0, 38))}${lf.lab.title.length > 38 ? "…" : ""}</button>` : ""}
+                ${lf.topic ? `<button type="button" class="badge badge-atc" data-rx-topic="${esc(lf.topic.id)}">📚 疾病專論：${esc(lf.topic.title)}</button>` : ""}
               </div>
             </div>
             <div style="font-size:13px;margin-top:4px;">${esc(lf.detail)}</div>
@@ -744,6 +795,11 @@
       b.addEventListener("click", () => {
         const t = topics.find((x) => x.id === b.dataset.rxTopic);
         if (t) api.openTopicModal(t);
+      });
+    });
+    $("rxReportWrap").querySelectorAll("[data-rx-lab]").forEach((b) => {
+      b.addEventListener("click", () => {
+        if (typeof api.openLabModal === "function") api.openLabModal(b.dataset.rxLab, b.dataset.rxLpanel);
       });
     });
     $("rxReportWrap").querySelectorAll("[data-open-calc]").forEach((b) => {

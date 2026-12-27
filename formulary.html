@@ -19,8 +19,8 @@
       </div>
 
       <div class="search-wrap">
-        <label for="globalSearch" class="sr-only">全站搜尋藥品成分、商品名、ATC 碼或臨床指引</label>
-        <input id="globalSearch" class="search-input" type="search" placeholder="🔍 全站秒搜：成分名 / 商品名 / ATC 碼 (C09AA, J01DD) / 指引摘要..." autocomplete="off" />
+        <label for="globalSearch" class="sr-only">全站搜尋藥品成分、商品名、ATC 碼、檢驗個論或疾病專論</label>
+        <input id="globalSearch" class="search-input" type="search" placeholder="🔍 全站秒搜：藥品 / ATC 碼 / 檢驗判讀 (K, Ferritin, TSH) / 疾病專論..." autocomplete="off" />
         <button type="button" id="searchClear" class="search-clear" aria-label="清除搜尋">✕</button>
         <div id="searchDropdown" class="search-results-dropdown" role="listbox"></div>
       </div>
@@ -93,8 +93,9 @@
   <nav class="nav-tabs" id="navTabs" role="tablist" aria-label="主要功能分頁">
     <button type="button" class="nav-tab active" role="tab" aria-selected="true" data-tab="formulary">📖 藥典與 ATC <span class="tab-badge" id="badgeDrugs">載入中</span></button>
     <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="rxcheck">🩺 處方判讀</button>
+    <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="labs">🔬 檢驗個論 <span class="tab-badge" id="badgeLabs">載入中</span></button>
+    <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="topics">📚 疾病專論 <span class="tab-badge" id="badgeTopics">載入中</span></button>
     <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="compare">⚖️ 藥品比較 <span class="tab-badge" id="badgeCompare">0 / 3</span></button>
-    <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="topics">📚 指引摘要 <span class="tab-badge" id="badgeTopics">載入中</span></button>
     <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="calc">🧮 計算機 <span class="tab-badge">22</span></button>
   </nav>
 
@@ -172,7 +173,7 @@
         <div>
           <h2 style="margin:0;font-size:16.5px;color:var(--primary-dark);">🩺 成人處方適當性與檢驗數值智慧判讀工作台（支援自由輸入 ＋ TXT / Word / PDF 上傳）</h2>
           <div style="font-size:12.5px;color:var(--text-muted);margin-top:3px;">
-            🔒 <b>純瀏覽器端本機解析（病人資料絕不上傳伺服器）</b>：自動辨識病人年齡、體重、SCr、肝功能、電解質與用藥劑量／頻次／天數，並依據本庫 3,142 種成人藥物與 413 篇 DynaMed 成人指引產出實證評估與建議。
+            🔒 <b>純瀏覽器端本機解析（病人資料絕不上傳伺服器）</b>：自動辨識病人年齡、體重、SCr、肝功能、電解質與用藥劑量／頻次／天數，連動本庫成人藥典、檢驗個論與疾病專論產出實證評估與建議。
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -251,18 +252,47 @@
       <div id="compareContent"></div>
     </section>
 
-    <!-- TAB 3: ADULT CLINICAL TOPICS LIBRARY -->
-    <section id="tab-topics" class="tab-panel">
-      <div class="panel-toolbar">
+    <!-- TAB 2.5: LAB INTERPRETATION MONOGRAPHS (UpToDate Adult Lab Panel) -->
+    <section id="tab-labs" class="tab-panel">
+      <div class="panel-toolbar" style="margin-bottom:10px;">
         <div>
-          <h2 style="margin:0;font-size:16px;color:var(--primary-dark);">📚 DynaMed 成人臨床指引實證庫（已排除小兒專題）</h2>
-          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">收錄 DynaMed 成人檢驗判讀、各專科疾病指引之 Overview、Evaluation 與 Management 實證摘要，與 52 科培訓學院無縫對照。</div>
+          <h2 style="margin:0;font-size:16.5px;color:var(--primary-dark);">🔬 成人檢驗數值判讀個論專區（UpToDate Lab Interpretation）</h2>
+          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">完整收錄成人檢驗異常判讀流程、鑑別診斷、進一步檢驗與表格（全數通過 <code>w:gridSpan</code> / <code>w:vMerge</code> 二維格線展開與欄數檢核）。</div>
         </div>
       </div>
-      <div class="filter-bar" id="topicCatBar"></div>
+      <div class="filter-bar" id="labPanelBar"></div>
       <div class="panel-toolbar">
-        <input id="topicLocalFilter" class="search-input" style="max-width:440px;" placeholder="搜尋成人臨床指引（如 Sepsis, Heart Failure, Anemia, AKI, Stroke, Pneumonia...）..." />
-        <span id="topicCountLabel" style="font-size:12.5px;color:var(--text-muted);font-weight:700;"></span>
+        <label for="labLocalFilter" class="sr-only">篩選檢驗個論</label>
+        <input id="labLocalFilter" class="search-input" style="max-width:460px;" placeholder="🔍 搜尋檢驗項目（例：Potassium, Sodium, Ferritin, ALP, TSH, SPEP, Platelet, Anemia, Lactate...）" />
+        <span id="labCountLabel" aria-live="polite" style="font-size:12.5px;color:var(--text-muted);font-weight:700;"></span>
+      </div>
+      <div class="grid-2" id="labListGrid">
+        <div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">⏳ 正在載入檢驗數值判讀個論索引...</div>
+      </div>
+      <div class="pagination-bar" id="labPagination"></div>
+    </section>
+
+    <!-- TAB 3: ADULT DISEASE & SYMPTOM TOPICS (UpToDate-Style 2-Level Browser) -->
+    <section id="tab-topics" class="tab-panel">
+      <div class="panel-toolbar" style="margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0;font-size:16.5px;color:var(--primary-dark);">📚 成人疾病與症狀專論庫（UpToDate 式專科 → 次分類 → 專論架構）</h2>
+          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">已嚴格排除兒科／新生兒專屬主題；依 18 大成人專科與數百項次分類分層瀏覽，採用保留版面座標模式 (layout mode) 擷取之 Overview、Evaluation 與 Management。</div>
+        </div>
+      </div>
+
+      <div class="topic-crumb" id="topicBreadcrumb"></div>
+
+      <!-- Level 1: Major Specialty Cards Grid -->
+      <div class="spec-grid" id="topicSpecGrid"></div>
+
+      <!-- Level 2: Dynamic Subcategories Strip for Selected Specialty -->
+      <div class="sub-strip" id="topicSubBar" style="display:none;"></div>
+
+      <div class="panel-toolbar">
+        <label for="topicLocalFilter" class="sr-only">搜尋成人疾病與症狀專論</label>
+        <input id="topicLocalFilter" class="search-input" style="max-width:460px;" placeholder="🔍 跨全科秒搜成人疾病／症狀（例：Sepsis, Heart Failure, Atrial Fibrillation, AKI, DKA, Stroke...）" />
+        <span id="topicCountLabel" aria-live="polite" style="font-size:12.5px;color:var(--text-muted);font-weight:700;"></span>
       </div>
       <div class="grid-2" id="topicListGrid"></div>
       <div class="pagination-bar" id="topicPagination"></div>

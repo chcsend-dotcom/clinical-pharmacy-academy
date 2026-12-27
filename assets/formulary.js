@@ -33,8 +33,20 @@
   let drugPage = 1;
   const PAGE_SIZE = 48;
 
-  // Topics Filters
-  let activeTopicCat = "全部";
+  // Topics Filters (UpToDate-Style 2-Level Browser)
+  let LABS_INDEX = [];
+  let LABS_META = null;
+  const LAB_SHARD_CACHE = {};
+  let activeLabPanel = "ALL";
+  let labQuery = "";
+  let labPage = 1;
+  const LAB_PAGE_SIZE = 36;
+  let currentModalLab = null;
+
+  let TOPICS_META = null;
+  const TOPIC_SHARD_CACHE = {};
+  let activeTopicSpec = "ALL";
+  let activeTopicSub = "ALL";
   let topicQuery = "";
   let topicPage = 1;
   const TOPIC_PAGE_SIZE = 36;
@@ -779,30 +791,39 @@
   // --- Data Loading ---
   async function initData() {
     try {
-      const [idxRes, metaRes, topRes] = await Promise.all([
+      const [idxRes, metaRes, topIdxRes, topMetaRes, labIdxRes, labMetaRes] = await Promise.all([
         fetch("formulary/data/index.json"),
         fetch("formulary/data/atc_meta.json"),
-        fetch("formulary/data/topics.json"),
+        fetch("formulary/data/topics_index.json"),
+        fetch("formulary/data/topics_meta.json"),
+        fetch("formulary/data/labs_index.json"),
+        fetch("formulary/data/labs_meta.json"),
       ]);
       DRUG_INDEX = await idxRes.json();
       META = await metaRes.json();
-      TOPICS = await topRes.json();
+      TOPICS = await topIdxRes.json();
+      TOPICS_META = await topMetaRes.json();
+      LABS_INDEX = await labIdxRes.json();
+      LABS_META = await labMetaRes.json();
       buildAllDrugWordSet(DRUG_INDEX);
 
       $("badgeDrugs").textContent = DRUG_INDEX.length.toLocaleString();
+      $("badgeLabs").textContent = LABS_INDEX.length.toLocaleString();
       $("badgeTopics").textContent = TOPICS.length.toLocaleString();
       $("corpusSubtitle").textContent =
-        `收錄 ${DRUG_INDEX.length.toLocaleString()} 種成人藥物摘要與 ${TOPICS.length} 篇成人臨床指引摘要（依本機實證資料庫擷取）`;
+        `收錄 ${DRUG_INDEX.length.toLocaleString()} 種成人藥物 · ${LABS_INDEX.length} 篇檢驗判讀 · ${TOPICS.length.toLocaleString()} 篇成人疾病專論（純本機實證資料庫）`;
 
       renderAtc1Bar();
-      renderTopicCatBar();
+      renderLabPanelBar();
+      renderLabGrid();
+      renderTopicTaxonomy();
       renderDrugGrid();
       renderTopicGrid();
       updateFavAndCompareBadges();
       renderCompareTab();
 
       const params = new URLSearchParams(location.search);
-      if (params.get("tab")) switchTab(params.get("tab"));
+      if (params.get("tab")) switchTab(params.get("tab"), false);
       if (params.get("q")) {
         drugQuery = params.get("q");
         $("drugLocalFilter").value = drugQuery;
@@ -1583,35 +1604,262 @@
     }
   }
 
-  // --- Adult Clinical Topics Library ---
-  function renderTopicCatBar() {
-    const counts = { 全部: TOPICS.length };
-    for (const t of TOPICS) counts[t.category] = (counts[t.category] || 0) + 1;
-    const cats = ["全部", ...Object.keys(counts).filter((k) => k !== "全部").sort((a, b) => counts[b] - counts[a])];
+  // --- Lab Interpretation Monographs (UpToDate Adult Lab Panel, Table-Verified DOCX) ---
+  async function loadLabShard(panelKey) {
+    if (LAB_SHARD_CACHE[panelKey]) return LAB_SHARD_CACHE[panelKey];
+    const res = await fetch(`formulary/data/labs_shards/lab_${panelKey}.json`);
+    if (!res.ok) throw new Error(`無法載入檢驗分片 lab_${panelKey}.json`);
+    const data = await res.json();
+    LAB_SHARD_CACHE[panelKey] = data;
+    return data;
+  }
 
-    $("topicCatBar").innerHTML = cats
-      .map(
-        (c) =>
-          `<button class="filter-btn ${activeTopicCat === c ? "active" : ""}" data-tcat="${escapeHtml(c)}">${escapeHtml(c)} (${counts[c]})</button>`
-      )
-      .join("");
-
-    $("topicCatBar").querySelectorAll("[data-tcat]").forEach((btn) => {
+  function renderLabPanelBar() {
+    if (!$("labPanelBar") || !LABS_META) return;
+    const btns = [`<button type="button" class="filter-btn ${activeLabPanel === "ALL" ? "active" : ""}" data-lpanel="ALL">全部系統 (${LABS_META.total})</button>`];
+    for (const p of LABS_META.panels) {
+      btns.push(`<button type="button" class="filter-btn ${activeLabPanel === p.slug ? "active" : ""}" data-lpanel="${escapeHtml(p.slug)}">${escapeHtml(p.zh)} (${p.count})</button>`);
+    }
+    $("labPanelBar").innerHTML = btns.join("");
+    $("labPanelBar").querySelectorAll("[data-lpanel]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        activeTopicCat = btn.dataset.tcat;
-        topicPage = 1;
-        renderTopicCatBar();
-        renderTopicGrid();
+        activeLabPanel = btn.dataset.lpanel;
+        labPage = 1;
+        renderLabPanelBar();
+        renderLabGrid();
       });
     });
   }
 
+  function renderLabGrid() {
+    if (!$("labListGrid")) return;
+    const q = labQuery.trim().toLowerCase();
+    const filtered = LABS_INDEX.filter((item) => {
+      if (activeLabPanel !== "ALL" && item.panel !== activeLabPanel) return false;
+      if (q) {
+        const hay = `${item.title} ${item.panel_zh} ${item.panel_en} ${(item.keywords || []).join(" ")} ${item.snip}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / LAB_PAGE_SIZE));
+    if (labPage > totalPages) labPage = totalPages;
+    const pageItems = filtered.slice((labPage - 1) * LAB_PAGE_SIZE, labPage * LAB_PAGE_SIZE);
+    $("labCountLabel").textContent = `共 ${filtered.length} 篇成人檢驗判讀個論（第 ${labPage} / ${totalPages} 頁）`;
+
+    if (!pageItems.length) {
+      $("labListGrid").innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;padding:28px;color:var(--text-muted);">查無符合條件的檢驗個論，請放寬關鍵字或切換系統。</div>`;
+      $("labPagination").innerHTML = "";
+      return;
+    }
+
+    $("labListGrid").innerHTML = pageItems
+      .map(
+        (item) => `
+      <div class="drug-card" data-open-lab="${escapeHtml(item.id)}" data-lab-panel="${escapeHtml(item.panel)}">
+        <div class="drug-card-head">
+          <div class="drug-card-title">${escapeHtml(item.title)}</div>
+          <span class="badge badge-info">UpToDate</span>
+        </div>
+        <div class="drug-card-meta">
+          <span class="badge badge-violet">${escapeHtml(item.panel_zh)}</span>
+          ${item.table_count ? `<span class="badge badge-ok">📊 ${item.table_count} 表對齊</span>` : ""}
+          ${item.quarantined_tables ? `<span class="badge badge-critical">⚠️ ${item.quarantined_tables} 表核對中</span>` : ""}
+          <span class="badge badge-cat">DOCX</span>
+          ${item.updated ? `<span class="badge badge-cat">${escapeHtml(item.updated)}</span>` : ""}
+        </div>
+        <div class="drug-card-snip">${escapeHtml(item.snip)}</div>
+        <div class="drug-card-foot">
+          <span>${escapeHtml(item.panel_en)}</span>
+          <span style="color:var(--primary);font-weight:700;">開啟判讀流程 →</span>
+        </div>
+      </div>
+    `
+      )
+      .join("");
+
+    $("labListGrid").querySelectorAll("[data-open-lab]").forEach((card) => {
+      card.addEventListener("click", () => openLabModal(card.dataset.openLab, card.dataset.labPanel));
+    });
+
+    renderPagination("labPagination", labPage, totalPages, (p) => {
+      labPage = p;
+      renderLabGrid();
+    });
+  }
+
+  async function openLabModal(labId, panelKey) {
+    lastFocusEl = document.activeElement;
+    currentModalDrug = null;
+    currentModalTopic = null;
+    currentModalLab = null;
+    $("detailModal").classList.add("open");
+    $("detailModalTitle").textContent = "載入中...";
+    $("detailModalSub").textContent = "";
+    $("detailModalBody").innerHTML = '<div style="padding:32px;text-align:center;color:var(--text-muted);">⏳ 正在讀取 UpToDate 成人檢驗判讀個論...</div>';
+    $("btnModalCompare").style.display = "none";
+    $("btnModalFav").style.display = "none";
+    $("btnModalClose")?.focus();
+
+    try {
+      const idxEntry = LABS_INDEX.find((x) => x.id === labId);
+      const pKey = panelKey || (idxEntry && idxEntry.panel) || "hematology";
+      const shard = await loadLabShard(pKey);
+      const detail = shard[labId];
+      if (!detail || detail.id !== labId) {
+        $("detailModalTitle").textContent = "資料對應異常";
+        $("detailModalBody").innerHTML = '<div class="note-box danger">資料對應異常，暫不顯示檢驗個論。</div>';
+        return;
+      }
+      currentModalLab = detail;
+      renderLabModalContent();
+    } catch (err) {
+      $("detailModalBody").innerHTML = `<div class="note-box danger">讀取失敗：${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function renderLabModalContent() {
+    const lab = currentModalLab;
+    if (!lab) return;
+    $("detailModalTitle").textContent = lab.title;
+    $("detailModalSub").textContent = `UpToDate 成人檢驗數值判讀個論 · ${lab.panel_zh} (${lab.panel_en})${lab.updated ? " · " + lab.updated : ""}`;
+
+    let html = `
+      <div class="meta-strip">
+        <span><b>🔬 檢驗系統：</b> <span class="badge badge-violet">${escapeHtml(lab.panel_zh)}</span></span>
+        <span><b>📄 格式：</b> <span class="badge badge-info">UpToDate DOCX（表格已通過欄數檢核）</span></span>
+        ${(lab.keywords || []).length ? `<span><b>🏷️ 關聯指標：</b> ${(lab.keywords || []).slice(0, 6).map((k) => `<span class="badge badge-cat">${escapeHtml(k)}</span>`).join(" ")}</span>` : ""}
+      </div>
+    `;
+
+    for (const sec of lab.sections || []) {
+      const cls = /algorithm|approach|evaluation/i.test(sec.heading) ? "eval" : /reference|range/i.test(sec.heading) ? "ok" : /pitfall|limit|interf/i.test(sec.heading) ? "adj" : "";
+      html += `<div class="modal-section ${cls}"><h3 class="modal-section-title">🔬 ${escapeHtml(sec.heading)}</h3>`;
+      if (sec.paragraphs && sec.paragraphs.length) {
+        html += `<ul class="bullet-list">${sec.paragraphs.map((p) => `<li>${highlightClinicalText(p)}</li>`).join("")}</ul>`;
+      }
+      for (const tbl of sec.tables || []) {
+        if (tbl.quarantined) {
+          html += `<div class="note-box danger">⚠️ 此表格欄位對應異常，已安全隔離不予展示，請查閱授權原檔。</div>`;
+          continue;
+        }
+        html += `<div class="lab-table-wrap"><table class="lab-table"><thead><tr>${tbl.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>`;
+        for (const r of tbl.rows || []) {
+          html += `<tr>${r.map((c) => `<td>${highlightClinicalText(c)}</td>`).join("")}</tr>`;
+        }
+        html += `</tbody></table>`;
+        if (tbl.footnotes && tbl.footnotes.length) {
+          html += `<div class="lab-fn">${tbl.footnotes.map((fn) => escapeHtml(fn)).join("<br/>")}</div>`;
+        }
+        html += `</div>`;
+      }
+      html += `</div>`;
+    }
+
+    html += `<div class="source-tag"><b>書目來源：</b>UpToDate Lab Interpretation · <code>${escapeHtml(lab.file)}</code>（DOCX 表格已完成 <code>w:gridSpan</code> / <code>w:vMerge</code> 二維格線展開；本機離線呈現，不外傳任何內容）</div>`;
+    $("detailModalBody").innerHTML = html;
+  }
+
+  // --- UpToDate-Style 2-Level Adult Disease & Symptom Topics Library (3,911 Unique Topics, 18 Specialties) ---
+  async function loadTopicShard(specSlug) {
+    if (TOPIC_SHARD_CACHE[specSlug]) return TOPIC_SHARD_CACHE[specSlug];
+    const res = await fetch(`formulary/data/topics_shards/spec_${specSlug}.json`);
+    if (!res.ok) throw new Error(`無法載入專論分片 spec_${specSlug}.json`);
+    const data = await res.json();
+    TOPIC_SHARD_CACHE[specSlug] = data;
+    return data;
+  }
+
+  function renderTopicTaxonomy() {
+    if (!TOPICS_META || !$("topicSpecGrid")) return;
+
+    // Breadcrumb
+    const specObj = activeTopicSpec !== "ALL" ? TOPICS_META.specialties.find((s) => s.slug === activeTopicSpec) : null;
+    let crumb = `<button type="button" class="crumb-btn ${activeTopicSpec === "ALL" ? "active" : ""}" data-crumb="ALL">🏠 全部 18 大專科 (${TOPICS_META.total.toLocaleString()})</button>`;
+    if (specObj) {
+      crumb += `<span>›</span><button type="button" class="crumb-btn ${activeTopicSub === "ALL" ? "active" : ""}" data-crumb-spec="${escapeHtml(specObj.slug)}">${escapeHtml(specObj.zh)} (${specObj.count})</button>`;
+      if (activeTopicSub !== "ALL") {
+        crumb += `<span>›</span><span class="badge badge-info">${escapeHtml(activeTopicSub)}</span>`;
+      }
+    }
+    $("topicBreadcrumb").innerHTML = crumb;
+    $("topicBreadcrumb").querySelector("[data-crumb='ALL']")?.addEventListener("click", () => {
+      activeTopicSpec = "ALL";
+      activeTopicSub = "ALL";
+      topicPage = 1;
+      renderTopicTaxonomy();
+      renderTopicGrid();
+    });
+    $("topicBreadcrumb").querySelector("[data-crumb-spec]")?.addEventListener("click", () => {
+      activeTopicSub = "ALL";
+      topicPage = 1;
+      renderTopicTaxonomy();
+      renderTopicGrid();
+    });
+
+    // Level 1: Specialty cards grid (collapse when searching inside a specific specialty to keep mobile tidy)
+    $("topicSpecGrid").innerHTML = TOPICS_META.specialties
+      .map(
+        (s) => `
+      <button type="button" class="spec-card ${activeTopicSpec === s.slug ? "active" : ""}" data-tspec="${escapeHtml(s.slug)}">
+        <div class="spec-card-zh">${escapeHtml(s.zh)}</div>
+        <div class="spec-card-en">${escapeHtml(s.en)}</div>
+        <div class="spec-card-count">${s.count} 篇專論 · ${s.subcategories.length} 次分類</div>
+      </button>
+    `
+      )
+      .join("");
+
+    $("topicSpecGrid").querySelectorAll("[data-tspec]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeTopicSpec = btn.dataset.tspec;
+        activeTopicSub = "ALL";
+        topicPage = 1;
+        renderTopicTaxonomy();
+        renderTopicGrid();
+        $("topicSubBar")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    });
+
+    // Level 2: Dynamic Subcategories strip for selected specialty
+    if (specObj && specObj.subcategories.length) {
+      $("topicSubBar").style.display = "flex";
+      $("topicSubBar").innerHTML =
+        `<strong style="font-size:12px;color:var(--primary-dark);margin-right:4px;">📂 次分類：</strong>` +
+        `<button type="button" class="sub-chip ${activeTopicSub === "ALL" ? "active" : ""}" data-tsub="ALL">全部 (${specObj.count})</button>` +
+        specObj.subcategories
+          .map(
+            (sc) =>
+              `<button type="button" class="sub-chip ${activeTopicSub === sc.name ? "active" : ""}" data-tsub="${escapeHtml(sc.name)}">${escapeHtml(sc.name)} (${sc.count})</button>`
+          )
+          .join("");
+      $("topicSubBar").querySelectorAll("[data-tsub]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeTopicSub = btn.dataset.tsub;
+          topicPage = 1;
+          renderTopicTaxonomy();
+          renderTopicGrid();
+        });
+      });
+    } else {
+      $("topicSubBar").style.display = "none";
+      $("topicSubBar").innerHTML = "";
+    }
+  }
+
   function renderTopicGrid() {
     const q = topicQuery.trim().toLowerCase();
+    const specZhMap = {};
+    if (TOPICS_META) TOPICS_META.specialties.forEach((s) => (specZhMap[s.slug] = s.zh));
+
     const filtered = TOPICS.filter((t) => {
-      if (activeTopicCat !== "全部" && !(t.categories || [t.category]).includes(activeTopicCat)) return false;
+      if (activeTopicSpec !== "ALL") {
+        if (t.spec !== activeTopicSpec && !(t.all_specs || []).includes(activeTopicSpec)) return false;
+      }
+      if (activeTopicSub !== "ALL" && t.sub !== activeTopicSub) return false;
       if (q) {
-        const hay = `${t.title} ${(t.categories || [t.category]).join(" ")} ${(t.aliases || [t.code]).join(" ")} ${t.overview} ${t.evaluation || ""} ${t.management || ""}`.toLowerCase();
+        const hay = `${t.title} ${specZhMap[t.spec] || ""} ${t.spec} ${t.sub} ${t.snip}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1621,27 +1869,32 @@
     if (topicPage > totalPages) topicPage = totalPages;
     const pageItems = filtered.slice((topicPage - 1) * TOPIC_PAGE_SIZE, topicPage * TOPIC_PAGE_SIZE);
 
-    $("topicCountLabel").textContent = `共 ${filtered.length} 篇成人臨床指引（第 ${topicPage} / ${totalPages} 頁）`;
+    $("topicCountLabel").textContent = `符合 ${filtered.length.toLocaleString()} 篇成人疾病／症狀專論（第 ${topicPage} / ${totalPages} 頁）`;
+
+    if (!pageItems.length) {
+      $("topicListGrid").innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-muted);">查無符合條件的成人疾病專論，請放寬關鍵字或切換專科。</div>`;
+      $("topicPagination").innerHTML = "";
+      return;
+    }
 
     $("topicListGrid").innerHTML = pageItems
       .map(
         (t) => `
-      <div class="drug-card" data-open-topic="${escapeHtml(t.id)}">
+      <div class="drug-card" data-open-topic="${escapeHtml(t.id)}" data-topic-spec="${escapeHtml(t.spec)}">
         <div class="drug-card-head">
           <div class="drug-card-title">${escapeHtml(t.title)}</div>
           <span class="badge badge-ok">DynaMed</span>
         </div>
         <div class="drug-card-meta">
-          <span class="badge badge-info">${escapeHtml(t.category)}</span>
-          ${t.code ? `<span class="badge badge-cat">${escapeHtml(t.code)}</span>` : ""}
+          <span class="badge badge-info">${escapeHtml(specZhMap[t.spec] || t.spec)}</span>
+          ${t.sub && t.sub !== "General" ? `<span class="badge badge-cat">${escapeHtml(t.sub)}</span>` : ""}
           <span class="badge badge-cat">${t.updated ? "Updated " + escapeHtml(t.updated) : "來源日期待核對"}</span>
           ${t.cross_age ? '<span class="badge badge-warning">跨年齡主題</span>' : ""}
-          ${t.table_quarantined ? '<span class="badge badge-critical">表格核對中</span>' : ""}
         </div>
-        <div class="drug-card-snip">${escapeHtml(t.overview.slice(0, 180))}</div>
+        <div class="drug-card-snip">${escapeHtml(t.snip)}</div>
         <div class="drug-card-foot">
-          <span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(t.category)}</span>
-          <span style="color:var(--primary);font-weight:700;">開啟指引摘要 →</span>
+          <span style="font-size:11.5px;color:var(--text-muted);">${[t.has_eval ? "Eval" : "", t.has_mgmt ? "Mgmt" : ""].filter(Boolean).join(" · ") || "Overview"}</span>
+          <span style="color:var(--primary);font-weight:700;">開啟專論摘要 →</span>
         </div>
       </div>
     `
@@ -1649,10 +1902,7 @@
       .join("");
 
     $("topicListGrid").querySelectorAll("[data-open-topic]").forEach((card) => {
-      card.addEventListener("click", () => {
-        const t = TOPICS.find((x) => x.id === card.dataset.openTopic);
-        if (t) openTopicModal(t);
-      });
+      card.addEventListener("click", () => openTopicModalById(card.dataset.openTopic, card.dataset.topicSpec));
     });
 
     renderPagination("topicPagination", topicPage, totalPages, (p) => {
@@ -1661,26 +1911,64 @@
     });
   }
 
-  function openTopicModal(t) {
+  async function openTopicModalById(topicId, specSlug) {
     lastFocusEl = document.activeElement;
     currentModalDrug = null;
-    currentModalTopic = t;
+    currentModalLab = null;
+    currentModalTopic = null;
     $("detailModal").classList.add("open");
+    $("detailModalTitle").textContent = "載入中...";
+    $("detailModalSub").textContent = "";
+    $("detailModalBody").innerHTML = '<div style="padding:32px;text-align:center;color:var(--text-muted);">⏳ 正在讀取成人疾病與症狀專論...</div>';
     $("btnModalCompare").style.display = "none";
     $("btnModalFav").style.display = "none";
-    renderTopicModalContent();
     $("btnModalClose")?.focus();
+
+    try {
+      const idxEntry = TOPICS.find((x) => x.id === topicId);
+      const sSlug = specSlug || (idxEntry && idxEntry.spec) || "primary_internal";
+      const shard = await loadTopicShard(sSlug);
+      const detail = shard[topicId];
+      if (!detail || detail.id !== topicId) {
+        $("detailModalTitle").textContent = "資料對應異常";
+        $("detailModalBody").innerHTML = '<div class="note-box danger">資料對應異常，暫不顯示專論。</div>';
+        return;
+      }
+      currentModalTopic = detail;
+      renderTopicModalContent();
+    } catch (err) {
+      $("detailModalBody").innerHTML = `<div class="note-box danger">讀取失敗：${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function openTopicModal(t) {
+    if (!t) return;
+    if (t.overview !== undefined) {
+      lastFocusEl = document.activeElement;
+      currentModalDrug = null;
+      currentModalLab = null;
+      currentModalTopic = t;
+      $("detailModal").classList.add("open");
+      $("btnModalCompare").style.display = "none";
+      $("btnModalFav").style.display = "none";
+      renderTopicModalContent();
+      $("btnModalClose")?.focus();
+    } else {
+      openTopicModalById(t.id, t.spec);
+    }
   }
 
   function renderTopicModalContent() {
     const t = currentModalTopic;
     if (!t) return;
+    const specObj = TOPICS_META ? TOPICS_META.specialties.find((s) => s.slug === t.spec) : null;
+    const specLbl = specObj ? `${specObj.zh} (${specObj.en})` : t.spec;
     $("detailModalTitle").textContent = t.title;
-    $("detailModalSub").textContent = `資料庫臨床指引摘要 · ${(t.categories || [t.category]).join(" / ")} · ${t.updated ? "Updated " + t.updated : "來源日期待核對"}`;
+    $("detailModalSub").textContent = `成人疾病與症狀專論 · ${specLbl}${t.sub ? " › " + t.sub : ""} · ${t.updated ? "Updated " + t.updated : "來源日期待核對"}`;
 
     let html = "";
     if (t.table_quarantined) {
-      html += `<div class="note-box danger" style="margin-top:0;margin-bottom:12px;"><strong>⚠️ 此表欄位對應待核對，暫不提供用藥建議。</strong>請透過授權原檔查閱原始表格。</div>`;
+      html += `<div class="note-box danger" style="margin-top:0;margin-bottom:12px;"><strong>⚠️ 此專論含待核對之複雜表格，已暫停自動抽取避免錯位。</strong>請透過授權原檔查閱原始表格。</div>`;
     }
     if (t.overview) {
       html += `
@@ -1706,12 +1994,9 @@
         </div>
       `;
     }
-    if (t.missing_sections && t.missing_sections.length) {
-      html += `<div class="note-box">ℹ️ 本摘要未收錄段落：${escapeHtml(t.missing_sections.join("、"))}（可能原文無此章節或待補）。</div>`;
-    }
     html += `
       <div class="source-tag">
-        <b>書目來源：</b>DynaMed · <code>${escapeHtml(t.filename)}</code>${t.citation_meta ? `<br/>${escapeHtml(t.citation_meta)}` : ""}
+        <b>書目來源：</b>DynaMed · <code>${escapeHtml(t.file || t.filename || "")}</code>（PDF <code>layout</code> 座標模式擷取）${t.citation_meta ? `<br/>${escapeHtml(t.citation_meta)}` : ""}
       </div>
     `;
     $("detailModalBody").innerHTML = html;
@@ -1816,14 +2101,18 @@
       }
 
       const drugHits = DRUG_INDEX.filter((d) =>
-        `${d.name} ${d.brands} ${d.atc.join(" ")} ${d.cls}`.toLowerCase().includes(q)
-      ).slice(0, 8);
+        `${d.name} ${(d.aliases || []).join(" ")} ${d.brands} ${d.atc.join(" ")} ${d.cls}`.toLowerCase().includes(q)
+      ).slice(0, 7);
 
-      const topicHits = TOPICS.filter((t) =>
-        `${t.title} ${t.category} ${t.code}`.toLowerCase().includes(q)
+      const labHits = LABS_INDEX.filter((l) =>
+        `${l.title} ${l.panel_zh} ${l.panel_en} ${(l.keywords || []).join(" ")}`.toLowerCase().includes(q)
       ).slice(0, 5);
 
-      if (!drugHits.length && !topicHits.length) {
+      const topicHits = TOPICS.filter((t) =>
+        `${t.title} ${t.spec} ${t.sub}`.toLowerCase().includes(q)
+      ).slice(0, 6);
+
+      if (!drugHits.length && !labHits.length && !topicHits.length) {
         dd.innerHTML = '<div style="padding:14px;color:var(--text-muted);font-size:13px;">查無符合結果</div>';
         dd.style.display = "block";
         return;
@@ -1846,17 +2135,33 @@
           )
           .join("");
       }
+      if (labHits.length) {
+        html += '<div class="sr-group-title">🔬 檢驗數值判讀個論 (UpToDate)</div>';
+        html += labHits
+          .map(
+            (l) => `
+          <div class="sr-item" data-sr-lab="${escapeHtml(l.id)}" data-sr-lpanel="${escapeHtml(l.panel)}">
+            <div>
+              <div class="sr-item-title">${escapeHtml(l.title)}</div>
+              <div class="sr-item-sub">${escapeHtml(l.panel_zh)} · ${escapeHtml(l.panel_en)}</div>
+            </div>
+            <span class="badge badge-info">Lab</span>
+          </div>
+        `
+          )
+          .join("");
+      }
       if (topicHits.length) {
-        html += '<div class="sr-group-title">📚 成人臨床指引</div>';
+        html += '<div class="sr-group-title">📚 成人疾病與症狀專論 (DynaMed)</div>';
         html += topicHits
           .map(
             (t) => `
-          <div class="sr-item" data-sr-topic="${escapeHtml(t.id)}">
+          <div class="sr-item" data-sr-topic="${escapeHtml(t.id)}" data-sr-tspec="${escapeHtml(t.spec)}">
             <div>
               <div class="sr-item-title">${escapeHtml(t.title)}</div>
-              <div class="sr-item-sub">${escapeHtml(t.category)} ${t.updated ? "· Updated " + escapeHtml(t.updated) : ""}</div>
+              <div class="sr-item-sub">${escapeHtml(t.sub || t.spec)} ${t.updated ? "· Updated " + escapeHtml(t.updated) : ""}</div>
             </div>
-            <span class="badge badge-ok">DynaMed</span>
+            <span class="badge badge-ok">Topic</span>
           </div>
         `
           )
@@ -1872,11 +2177,16 @@
           openDrugModal(el.dataset.srDrug, el.dataset.srShard);
         });
       });
+      dd.querySelectorAll("[data-sr-lab]").forEach((el) => {
+        el.addEventListener("click", () => {
+          dd.style.display = "none";
+          openLabModal(el.dataset.srLab, el.dataset.srLpanel);
+        });
+      });
       dd.querySelectorAll("[data-sr-topic]").forEach((el) => {
         el.addEventListener("click", () => {
           dd.style.display = "none";
-          const t = TOPICS.find((x) => x.id === el.dataset.srTopic);
-          if (t) openTopicModal(t);
+          openTopicModalById(el.dataset.srTopic, el.dataset.srTspec);
         });
       });
     });
@@ -1897,11 +2207,12 @@
     document.querySelectorAll("#modalLangGroup [data-mlang]").forEach((b) => b.classList.toggle("active", b.dataset.mlang === lang));
     document.querySelectorAll("#cmpLangGroup [data-lang]").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
     if (currentModalDrug) renderDrugModal();
+    else if (currentModalLab) renderLabModalContent();
     else if (currentModalTopic) renderTopicModalContent();
     renderCompareTab();
   }
 
-  const VALID_TABS = new Set(["formulary", "rxcheck", "compare", "topics", "calc"]);
+  const VALID_TABS = new Set(["formulary", "rxcheck", "labs", "topics", "compare", "calc"]);
   function switchTab(tabName, pushUrl = true) {
     const safeTab = VALID_TABS.has(tabName) ? tabName : "formulary";
     document.querySelectorAll(".nav-tab").forEach((b) => {
@@ -2038,6 +2349,16 @@
       renderCompareTab();
     });
 
+    let tmrLab = null;
+    $("labLocalFilter")?.addEventListener("input", (e) => {
+      clearTimeout(tmrLab);
+      tmrLab = setTimeout(() => {
+        labQuery = e.target.value;
+        labPage = 1;
+        renderLabGrid();
+      }, 140);
+    });
+
     let tmr2 = null;
     $("topicLocalFilter").addEventListener("input", (e) => {
       clearTimeout(tmr2);
@@ -2075,7 +2396,7 @@
       if (currentModalDrug) toggleFavorite(currentModalDrug.id);
     });
     $("btnModalCompare").addEventListener("click", () => {
-      if (currentModalDrug) toggleCompare(currentModalDrug.id, currentModalDrug.atc1, currentModalDrug.name);
+      if (currentModalDrug) toggleCompare(currentModalDrug.id, currentModalDrug.shard || currentModalDrug.atc1, currentModalDrug.name);
     });
   }
 
@@ -2084,12 +2405,15 @@
     getIndex: () => DRUG_INDEX,
     getMeta: () => META,
     getTopics: () => TOPICS,
+    getTopicsMeta: () => TOPICS_META,
+    getLabs: () => LABS_INDEX,
     getDrugDetail,
     calcAdultMetrics,
     matchAdjRowToPatient,
     syncPatient: syncPatientFromExternal,
     openDrugModal,
     openTopicModal,
+    openLabModal,
     highlightClinicalText,
     getLocalizedRaw,
     translateBatchToZh,

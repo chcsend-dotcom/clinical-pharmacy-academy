@@ -19,8 +19,9 @@
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
-        <a href="formulary.html" class="px-3 py-1 rounded-lg bg-[var(--primary)] text-white font-bold hover:opacity-90 transition no-underline">📖 專業成人藥典 (3,142)</a>
-        <a href="formulary.html?tab=topics" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] font-medium no-underline text-[var(--foreground)]">📚 成人指引庫 (400)</a>
+        <a href="formulary.html" class="px-3 py-1 rounded-lg bg-[var(--primary)] text-white font-bold hover:opacity-90 transition no-underline">📖 專業成人藥典 (3,922)</a>
+        <a href="formulary.html?tab=labs" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] font-medium no-underline text-[var(--foreground)]">🔬 檢驗個論 (121)</a>
+        <a href="formulary.html?tab=topics" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] font-medium no-underline text-[var(--foreground)]">📚 疾病專論 (3,911)</a>
         <span id="overall-progress-badge" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono">總進度：0 / 52 科</span>
         <button type="button" onclick="openVersionModal()" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] font-medium">📋 歷次版本</button>
         <button type="button" onclick="openAnalyticsModal()" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] font-medium">📊 點擊統計 <span id="hdr-click-badge" class="font-mono text-[var(--primary)] font-bold"></span></button>
@@ -80,14 +81,14 @@
           </div>
           <h2 class="text-lg sm:text-xl font-bold tracking-tight">📖 專業成人臨床藥典 ＋ 離線處方判讀 ＋ 22 項實證計算機</h2>
           <p class="text-xs sm:text-sm text-white/90 leading-relaxed">
-            收錄 <strong>3,142 種成人藥物摘要</strong>與 <strong>400 篇去重成人指引摘要</strong>，純離線本機運作（不外傳任何病人資料或原文至第三方 API），配備嚴格分軌之病人參數劑量比對、<strong>處方與檢驗判讀引擎（支援自由輸入＋TXT/Word/PDF 上傳）</strong>與 <strong>22 項臨床實證計算機（含 R-Ratio 肝毒性、MELD 3.0、Naranjo ADR）</strong>。
+            收錄 <strong>3,922 種成人藥物摘要</strong>、<strong>121 篇 UpToDate 成人檢驗數值判讀個論</strong>與 <strong>3,911 篇成人疾病與症狀專論</strong>（UpToDate 式 18 大專科分層瀏覽），純離線本機運作，配備嚴格分軌之病人參數劑量比對、<strong>處方與檢驗判讀引擎</strong>與 <strong>22 項臨床實證計算機</strong>。
           </p>
         </div>
         <div class="flex flex-wrap gap-2 shrink-0">
-          <a href="formulary.html" class="px-4 py-2.5 rounded-lg bg-white text-[#1d4ed8] font-bold text-xs sm:text-sm hover:bg-blue-50 transition no-underline shadow">📖 開啟專業成人藥典 →</a>
-          <a href="formulary.html?tab=rxcheck" class="px-3.5 py-2.5 rounded-lg bg-emerald-500 text-white font-bold text-xs sm:text-sm hover:bg-emerald-600 transition no-underline shadow">🩺 處方與檢驗判讀</a>
-          <a href="formulary.html?tab=compare" class="px-3.5 py-2.5 rounded-lg bg-white/15 border border-white/30 text-white font-bold text-xs sm:text-sm hover:bg-white/25 transition no-underline">⚖️ 3藥並排比較器</a>
-          <a href="formulary.html?tab=topics" class="px-3.5 py-2.5 rounded-lg bg-white/15 border border-white/30 text-white font-bold text-xs sm:text-sm hover:bg-white/25 transition no-underline">📚 400 篇成人指引庫</a>
+          <a href="formulary.html" class="px-4 py-2.5 rounded-lg bg-white text-[#1d4ed8] font-bold text-xs sm:text-sm hover:bg-blue-50 transition no-underline shadow">📖 成人藥典 (3,922) →</a>
+          <a href="formulary.html?tab=labs" class="px-3.5 py-2.5 rounded-lg bg-cyan-500 text-white font-bold text-xs sm:text-sm hover:bg-cyan-600 transition no-underline shadow">🔬 檢驗個論 (121)</a>
+          <a href="formulary.html?tab=topics" class="px-3.5 py-2.5 rounded-lg bg-white/15 border border-white/30 text-white font-bold text-xs sm:text-sm hover:bg-white/25 transition no-underline">📚 疾病專論 (3,911)</a>
+          <a href="formulary.html?tab=rxcheck" class="px-3.5 py-2.5 rounded-lg bg-emerald-500 text-white font-bold text-xs sm:text-sm hover:bg-emerald-600 transition no-underline shadow">🩺 處方判讀</a>
         </div>
       </div>
     </section>
@@ -219,6 +220,26 @@
 
     // ==================== VERSION CHANGELOG (YYYY/MM/DD/HH/MM) ====================
     const versionHistory = [
+      {
+        ver: '2026/12/27/16/35',
+        tag: '🌍 旗艦級擴充：新增檢驗個論專區 (121) ＋ 成人疾病專論庫 (3,911) ＋ 成人藥典擴充至 3,922 種',
+        title: '整合 Clinical_Evidence_Library 三大資料庫：UpToDate 式專科→次分類→專論架構、9 大檢驗系統與全數表格展開檢核',
+        items: [
+          '🔬 新增「檢驗個論」專區（121 篇 UpToDate 成人 Lab Interpretation .docx）：依 9 大檢驗系統分類、完整支援 w:gridSpan/w:vMerge 展開與欄數檢核（90/90 表格對齊通過、0 筆隔離），並與處方判讀異常檢驗警訊一鍵雙向連動。',
+          '📚 全面升級「疾病專論」為 UpToDate 式兩層分層架構（18 大成人專科 → 次分類 → 3,911 篇唯一成人專論）：由 17,619 份 PDF 中嚴格排除 5,098 份兒科／新生兒專屬檔與 598 份重複藥品檔，全數採 layout mode 擷取並按專科分片秒載（單檔 ≤2.03 MB）。',
+          '📖 擴充「成人藥典」至 3,922 種（新增 780 種成人新藥專論＋為 1,096 種既有藥物補齊通過表格檢核之 UpToDate .docx 實證段落），2,408 份 DOCX 零錯位；自動切分大於 9 MB 分片（全站 JSON 單檔 ≤8.87 MB）。',
+          '🔍 全站秒搜同步橫跨三大支柱（成人藥典＋檢驗個論＋疾病專論），維持純離線本機解析不外傳任何資料。'
+        ]
+      },
+      {
+        ver: '2026/12/27/14/40',
+        tag: '📊 Word 表格合併儲存格（rowspan/colspan/tfoot）錯位全面修復',
+        title: '升級 DOCX 表格展開解析引擎並重建 72 種受舊版跑版 Word 影響之成人藥品專論',
+        items: [
+          '全庫掃描並清除 72 種曾由舊版跑版 UpToDate Word 檔（rowspan/colspan 左移、tfoot 腳註插隊）擷取之專論：其中 63 種改以表格對齊修正版 DOCX 搭配全新表格展開解析器重建，其餘 9 種尚無對應修正檔者已安全隔離移除跑版區塊（保留既有 DynaMed/Micromedex 來源）。',
+          '升級藥典建置器與處方判讀前端 Word (.docx) 讀取引擎：依文件順序解析 w:tbl、完整展開 w:gridSpan（colspan）與 w:vMerge（rowspan），並將表尾註解移回表格末端，防止欄位左移錯位造成臨床劑量誤讀。'
+        ]
+      },
       {
         ver: '2026/12/26/06/45',
         tag: '🛡️ Codex 第二輪深度覆核修補（V2-A / V2-B / V2-C / V2-D 全面驗收）',
