@@ -10,22 +10,22 @@
 <body class="min-h-screen antialiased">
 
   <header class="sticky top-0 z-30 bg-[var(--card)]/95 backdrop-blur border-b border-[var(--border)]">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center font-mono font-bold text-sm">Rx</div>
-        <div>
-          <div class="font-bold text-sm sm:text-base leading-tight">臨床藥師手把手培訓學院 v2（52 大臨床專題模組）</div>
-          <div class="text-xs text-[var(--muted-foreground)]">六階段手把手教學 ＋ 漸進病例 (20–24 關) ＋ 雙軌分級專科題庫（每個專題含 20–24 個病例關卡及 60–80 道專科題，附詳解）</div>
+    <div class="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center font-mono font-bold text-sm shrink-0">Rx</div>
+        <div class="min-w-0">
+          <div class="font-bold text-sm sm:text-base leading-tight truncate">臨床藥師手把手培訓學院 v2（52 科）</div>
+          <div class="text-[11px] text-[var(--muted-foreground)] truncate hidden sm:block">六階段手把手教學 ＋ 漸進病例 (1,048 關) ＋ 專科題庫 (3,160 題)</div>
         </div>
       </div>
-      <div class="flex flex-wrap items-center gap-1.5 text-xs">
-        <a href="formulary.html" class="px-3 py-1 rounded-lg bg-[var(--primary)] text-white font-bold hover:opacity-90 transition no-underline">📖 專業成人藥典 (3,922)</a>
-        <a href="formulary.html?tab=labs" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] font-medium no-underline text-[var(--foreground)]">🔬 檢驗個論 (121)</a>
-        <a href="formulary.html?tab=topics" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] font-medium no-underline text-[var(--foreground)]">📚 疾病專論 (3,911)</a>
-        <span id="overall-progress-badge" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono">總進度：0 / 52 科</span>
-        <button type="button" onclick="openVersionModal()" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] font-medium">📋 歷次版本</button>
-        <button type="button" onclick="openAnalyticsModal()" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] font-medium">📊 點擊統計 <span id="hdr-click-badge" class="font-mono text-[var(--primary)] font-bold"></span></button>
-        <button type="button" onclick="toggleTheme()" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)]">🌓</button>
+      <div class="flex flex-wrap lg:flex-nowrap items-center gap-1.5 text-xs lg:shrink-0">
+        <a href="formulary.html" class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-white font-bold hover:opacity-90 transition no-underline whitespace-nowrap">📖 成人藥典 (3,922)</a>
+        <a href="formulary.html?tab=labs" class="px-2 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] font-medium no-underline text-[var(--foreground)] whitespace-nowrap">🔬 檢驗 (121)</a>
+        <a href="formulary.html?tab=topics" class="px-2 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] font-medium no-underline text-[var(--foreground)] whitespace-nowrap">📚 疾病 (3,804)</a>
+        <span id="overall-progress-badge" class="px-2 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono whitespace-nowrap">進度：0/52</span>
+        <button type="button" onclick="openVersionModal()" class="px-2 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] font-medium whitespace-nowrap">📋 版本</button>
+        <button type="button" onclick="openAnalyticsModal()" class="px-2 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] font-medium whitespace-nowrap">📊 統計 <span id="hdr-click-badge" class="font-mono text-[var(--primary)] font-bold"></span></button>
+        <button type="button" onclick="toggleTheme()" class="px-2 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] shrink-0">🌓</button>
       </div>
     </div>
   </header>
@@ -81,13 +81,13 @@
           </div>
           <h2 class="text-lg sm:text-xl font-bold tracking-tight">📖 專業成人臨床藥典 ＋ 離線處方判讀 ＋ 22 項實證計算機</h2>
           <p class="text-xs sm:text-sm text-white/90 leading-relaxed">
-            收錄 <strong>3,922 種成人藥物摘要</strong>、<strong>121 篇 UpToDate 成人檢驗數值判讀個論</strong>與 <strong>3,911 篇成人疾病與症狀專論</strong>（UpToDate 式 18 大專科分層瀏覽），純離線本機運作，配備嚴格分軌之病人參數劑量比對、<strong>處方與檢驗判讀引擎</strong>與 <strong>22 項臨床實證計算機</strong>。
+            收錄 <strong>3,922 種成人藥物摘要</strong>、<strong>121 篇 UpToDate 成人檢驗數值判讀個論</strong>與 <strong>3,804 篇成人疾病與症狀專論</strong>（UpToDate 式 18 大專科分層瀏覽），純離線本機運作，配備嚴格分軌之病人參數劑量比對、<strong>處方與檢驗判讀引擎</strong>與 <strong>22 項臨床實證計算機</strong>。
           </p>
         </div>
         <div class="flex flex-wrap gap-2 shrink-0">
           <a href="formulary.html" class="px-4 py-2.5 rounded-lg bg-white text-[#1d4ed8] font-bold text-xs sm:text-sm hover:bg-blue-50 transition no-underline shadow">📖 成人藥典 (3,922) →</a>
           <a href="formulary.html?tab=labs" class="px-3.5 py-2.5 rounded-lg bg-cyan-500 text-white font-bold text-xs sm:text-sm hover:bg-cyan-600 transition no-underline shadow">🔬 檢驗個論 (121)</a>
-          <a href="formulary.html?tab=topics" class="px-3.5 py-2.5 rounded-lg bg-white/15 border border-white/30 text-white font-bold text-xs sm:text-sm hover:bg-white/25 transition no-underline">📚 疾病專論 (3,911)</a>
+          <a href="formulary.html?tab=topics" class="px-3.5 py-2.5 rounded-lg bg-white/15 border border-white/30 text-white font-bold text-xs sm:text-sm hover:bg-white/25 transition no-underline">📚 疾病專論 (3,804)</a>
           <a href="formulary.html?tab=rxcheck" class="px-3.5 py-2.5 rounded-lg bg-emerald-500 text-white font-bold text-xs sm:text-sm hover:bg-emerald-600 transition no-underline shadow">🩺 處方判讀</a>
         </div>
       </div>
@@ -220,6 +220,16 @@
 
     // ==================== VERSION CHANGELOG (YYYY/MM/DD/HH/MM) ====================
     const versionHistory = [
+      {
+        ver: '2026/12/30/10/35',
+        tag: '✨ 全庫健檢清理 ＋ 52 科統一視覺（3 錨點卡／SVG 流程／防呆鐵則／白話浮動詳解）＋ 手機零溢出',
+        title: '完成家裡桌電交接手冊全套升級：全 14 節藥物專論解封、3,804 篇純成人疾病專論、121 篇檢驗中文標題與 0 錯誤實測',
+        items: [
+          '🧹 全庫資料健檢與臨床安全清理：異形字元（Homoglyphs）鄰接殘留清零、清除機翻誤譯詞、移除 Senior Editor 冗言、79 筆回收警訊移入 safety_bullets、校正 Apixaban/DOAC/Metformin 等口服途徑、補齊 3,922 藥 cls_zh 與 121 篇檢驗 title_zh 及 844 格 rows_zh；疾病專論排除兒科／重複項目收斂為 3,804 篇並補齊 100% sub_zh。',
+          '🎨 52 科統一專論視覺與互動：新增 3 欄摘要錨點卡、純 XML 4–5 步 inline SVG 決策流程圖、琥珀色臨床防呆鐵則盒、疾病專論關聯藥品跳轉晶片、全 14 節藥物原文解封（完整檢視折疊長敘述）與「🔍 點擊放大・超白話逐句詳解」浮動視窗（支援桌機移出關閉與 Esc 優先關閉）。',
+          '📱 版面與體驗優化：首頁桌機 1280px 頁首收斂為單行、移除停用之外部計數 API（0 HTTP 410 錯誤）、統一 cpa2_theme 深淺色同步、手機 390px 零水平溢出、全站 1 字元即時搜尋支援中文分類與標題，並新增 scripts/local_gpu_translate_all.py 供本機 RTX 2060 分批續跑。'
+        ]
+      },
       {
         ver: '2026/12/28/11/55',
         tag: '🏆 全庫 RTX 2060 GPU（Qwen2.5-14B）醫學級繁中全面完工：250 種高風險藥 ＋ 3,911 篇疾病專論',
@@ -543,22 +553,6 @@
       try {
         const next = getHomeVisits() + 1;
         window.localStorage.setItem('cpa2_home_visits', String(next));
-      } catch (e) {}
-      // Lightweight optional cross-device counter (2s timeout, zero blocking)
-      try {
-        const ctrl = new AbortController();
-        setTimeout(() => ctrl.abort(), 2500);
-        fetch('https://api.counterapi.dev/v1/tw-clinical-pharmacy/visits/up', { signal: ctrl.signal })
-          .then(r => r.ok ? r.json() : null)
-          .then(d => {
-            if (d && typeof d.count === 'number') {
-              globalVisits = d.count;
-              updateHeaderClickBadge();
-              const modal = document.getElementById('analytics-modal');
-              if (modal && !modal.classList.contains('hidden')) renderAnalytics();
-            }
-          })
-          .catch(() => {});
       } catch (e) {}
     }
     function updateHeaderClickBadge() {

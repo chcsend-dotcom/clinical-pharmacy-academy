@@ -26,9 +26,14 @@
       </div>
 
       <div class="header-actions">
-        <a href="index.html" class="btn-top" title="返回 52 科臨床藥師培訓學院">🎓 52科培訓學院</a>
-        <button type="button" id="btnFavToggle" class="btn-top" title="檢視我的收藏">⭐ 我的收藏 <span class="ver-pill" id="favCountPill">0</span></button>
-        <button type="button" id="btnTheme" class="btn-top" title="切換明亮／深色版面">🌙 深色模式</button>
+        <a href="index.html" class="btn-top" title="返回 52 科臨床藥師培訓學院">← 總站首頁</a>
+        <div class="modal-lang-group" id="topLangGroup" title="切換全站中／英文對照版本">
+          <button type="button" class="modal-lang-btn active" data-tlang="zh">繁中</button>
+          <button type="button" class="modal-lang-btn" data-tlang="bi">雙語</button>
+          <button type="button" class="modal-lang-btn" data-tlang="en">EN</button>
+        </div>
+        <button type="button" id="btnFavToggle" class="btn-top" title="檢視我的收藏">⭐ 收藏 <span class="ver-pill" id="favCountPill">0</span></button>
+        <button type="button" id="btnTheme" class="btn-top" title="切換明亮／深色版面">🌓</button>
       </div>
     </div>
   </header>
@@ -378,6 +383,20 @@
         </div>
       </div>
       <div id="rawPdfBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Float Plain-Language Explainer Modal (52-Module Unified UX) -->
+  <div id="cpa-float-backdrop" class="cpa-float-backdrop" role="dialog" aria-modal="true" aria-labelledby="cpaFloatTitle">
+    <div id="cpa-float-card" class="cpa-float-card">
+      <div class="cpa-float-head">
+        <div>
+          <div id="cpaFloatTitle" class="cpa-float-title">🔍 點擊放大・超白話逐句詳解</div>
+          <div id="cpaFloatBadge" class="cpa-float-badge"></div>
+        </div>
+        <button type="button" id="btnCpaFloatClose" class="modal-close" aria-label="關閉詳解">✕</button>
+      </div>
+      <div id="cpaFloatBody" class="cpa-float-body"></div>
     </div>
   </div>
 

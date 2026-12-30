@@ -76,6 +76,13 @@
   } catch (_) {}
 
   const EXTRA_SECTIONS = [
+    { key: "boxed_warning", icon: "🚨", title: "黑框警訊原文 (Boxed Warning)", cls: "safety", short: "黑框原文", narrative: true },
+    { key: "contraindications", icon: "⛔", title: "禁忌症原文 (Contraindications)", cls: "safety", short: "禁忌原文", narrative: true },
+    { key: "precautions", icon: "⚠️", title: "注意事項與警語 (Warnings & Precautions)", cls: "safety", short: "注意事項" },
+    { key: "adult_dosing", icon: "💊", title: "成人劑量完整原文 (Adult Dosing)", cls: "eval", short: "劑量原文", narrative: true },
+    { key: "renal_adj", icon: "🧪", title: "腎臟與透析調整原文 (Renal & Dialysis)", cls: "adj", short: "腎調原文", narrative: true },
+    { key: "hepatic_adj", icon: "🫀", title: "肝臟調整原文 (Hepatic Adjustment)", cls: "adj", short: "肝調原文", narrative: true },
+    { key: "geriatric_obesity", icon: "👴", title: "高齡與肥胖考量 (Geriatric & Obesity)", cls: "adj", short: "高齡/肥胖", narrative: true },
     { key: "indications", icon: "🎯", title: "核准適應症與非核准用途 (Indications)", cls: "ok", short: "適應症" },
     { key: "adverse_effects", icon: "🩺", title: "不良反應 (Adverse Effects)", cls: "", short: "不良反應" },
     { key: "interactions", icon: "🔄", title: "藥物交互作用與代謝 (Drug Interactions & CYP)", cls: "", short: "交互作用" },
@@ -620,15 +627,75 @@
     return `<span class="badge badge-cat">${escapeHtml(src)}</span>`;
   }
 
-  // --- Theme ---
+  // --- Pure XML 4-5 Step Inline SVG Decision Flow (ZERO HTML tags inside <svg>!) ---
+  function buildFiveStepSvg(steps) {
+    const cleanSteps = (steps || []).slice(0, 5);
+    if (!cleanSteps.length) return "";
+    const n = cleanSteps.length;
+    const boxW = 148;
+    const gap = 22;
+    const totalW = n * boxW + (n - 1) * gap + 20;
+    const palette = ["#2563eb", "#0891b2", "#059669", "#d97706", "#7c3aed"];
+    const clip = (s, max) => {
+      const t = String(s || "").replace(/\s+/g, " ").trim();
+      return t.length > max ? t.slice(0, max - 1) + "…" : t;
+    };
+    const nodes = cleanSteps.map((st, i) => {
+      const x = 10 + i * (boxW + gap);
+      const col = palette[i % palette.length];
+      const arrow = i < n - 1
+        ? `<line x1="${x + boxW}" y1="36" x2="${x + boxW + gap - 4}" y2="36" stroke="#94a3b8" stroke-width="2" /><polygon points="${x + boxW + gap - 4},31 ${x + boxW + gap},36 ${x + boxW + gap - 4},41" fill="#94a3b8" />`
+        : "";
+      return `<g><rect x="${x}" y="8" width="${boxW}" height="56" rx="10" fill="var(--surface)" stroke="${col}" stroke-width="1.8" /><text x="${x + 10}" y="27" font-size="11" font-weight="700" fill="${col}">${escapeHtml(clip(st.title, 14))}</text><text x="${x + 10}" y="47" font-size="10.5" fill="var(--text-muted)">${escapeHtml(clip(st.sub, 16))}</text></g>${arrow}`;
+    }).join("");
+    return `<div class="svg-flow-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} 72" width="100%" style="min-width:${Math.min(totalW, 560)}px;max-height:76px;display:block;" role="img" aria-label="臨床決策步驟流程圖">${nodes}</svg></div>`;
+  }
+
+  // --- Float Plain-Language Explainer (52-Module Unified UX) ---
+  function openFloatExplain(title, items) {
+    const bd = $("cpa-float-backdrop");
+    const ttl = $("cpaFloatTitle");
+    const bdg = $("cpaFloatBadge");
+    const body = $("cpaFloatBody");
+    if (!bd || !body) return;
+    const valid = (items || []).filter((x) => x && (x.en || x.zh));
+    const zhCount = valid.filter((x) => x.zh && /[\u4e00-\u9fff]/.test(x.zh) && x.zh.trim() !== String(x.en || "").trim()).length;
+    const statusLbl = !valid.length
+      ? "離線術語輔助＋原文對照"
+      : zhCount === valid.length
+        ? "完整靜態繁中（本機離線）"
+        : zhCount > 0
+          ? `部分靜態繁中 (partialZh: ${zhCount}/${valid.length}) ＋ 英文原文對照`
+          : "離線術語輔助＋原文對照";
+    ttl.textContent = `🔍 ${title}`;
+    bdg.textContent = statusLbl;
+    body.innerHTML = valid.slice(0, 12).map((it) => `
+      <div style="padding:10px 12px;margin-bottom:8px;border-radius:10px;background:var(--surface-alt);border:1px solid var(--border);">
+        ${it.lbl ? `<div style="font-size:11.5px;font-weight:800;color:var(--primary-dark);margin-bottom:4px;">${escapeHtml(it.lbl)}</div>` : ""}
+        ${it.zh ? `<div style="margin-bottom:4px;">${highlightClinicalText(toTraditionalZh(it.zh))}</div>` : ""}
+        ${it.en ? `<div style="font-size:12px;color:var(--text-muted);">${highlightClinicalText(it.en)}</div>` : ""}
+      </div>
+    `).join("") || '<div style="color:var(--text-muted);">暫無可展開之逐句詳解內容。</div>';
+    bd.classList.add("open");
+    $("btnCpaFloatClose")?.focus();
+  }
+
+  function closeFloatExplain() {
+    $("cpa-float-backdrop")?.classList.remove("open");
+  }
+
+  // --- Theme (Synced with 52-Module Main Site via cpa2_theme) ---
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem("cpa_formulary_theme", theme); } catch (_) {}
-    $("btnTheme").textContent = theme === "dark" ? "☀️ 明亮模式" : "🌙 深色模式";
+    try {
+      localStorage.setItem("cpa2_theme", theme);
+      localStorage.setItem("cpa_formulary_theme", theme);
+    } catch (_) {}
+    if ($("btnTheme")) $("btnTheme").textContent = theme === "dark" ? "☀️" : "🌓";
   }
   function initTheme() {
     let saved = "light";
-    try { saved = localStorage.getItem("cpa_formulary_theme") || "light"; } catch (_) {}
+    try { saved = localStorage.getItem("cpa2_theme") || localStorage.getItem("cpa_formulary_theme") || "light"; } catch (_) {}
     applyTheme(saved);
     $("btnTheme").addEventListener("click", () => {
       applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
@@ -943,7 +1010,7 @@
       if (activeFlags.has("fav") && !favorites.has(d.id)) return false;
 
       if (q) {
-        const hay = `${d.name} ${(d.aliases || []).join(" ")} ${d.brands} ${d.cls} ${d.atc.join(" ")} ${d.snip}`.toLowerCase();
+        const hay = `${d.name} ${(d.aliases || []).join(" ")} ${d.brands} ${d.cls} ${d.cls_zh || ""} ${d.atc.join(" ")} ${d.snip} ${d.snip_zh || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1017,7 +1084,7 @@
             <div class="drug-card-head">
               <div>
                 <div class="drug-card-title">${escapeHtml(d.name)}</div>
-                ${d.cls ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">${escapeHtml(d.cls)}</div>` : ""}
+                ${d.cls_zh || d.cls ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">${escapeHtml(d.cls_zh ? (d.cls ? `${d.cls_zh} · ${d.cls}` : d.cls_zh) : d.cls)}</div>` : ""}
               </div>
               <div class="drug-card-actions">
                 <button type="button" class="icon-btn ${isCmp ? "active" : ""}" data-cmp-drug="${d.id}" data-shard="${d.shard || d.atc1}" data-name="${escapeHtml(d.name)}" aria-label="將 ${escapeHtml(d.name)} 加入並排比較" title="加入並排比較">⚖️</button>
@@ -1254,9 +1321,10 @@
 
     const isZh = displayLang === "zh";
     const m = calcAdultMetrics();
+    const dFlags = d.flags || (DRUG_INDEX.find((x) => x.id === d.id) || {}).flags || {};
 
     $("detailModalTitle").textContent = d.name;
-    $("detailModalSub").textContent = [d.cls || "", d.brands ? `商品名：${d.brands}` : ""].filter(Boolean).join(" · ") || "成人臨床實證藥典專論";
+    $("detailModalSub").textContent = [d.cls_zh || "", d.cls || "", d.brands ? `商品名：${d.brands}` : ""].filter(Boolean).join(" · ") || "成人臨床實證藥典專論";
 
     $("btnModalFav").textContent = favorites.has(d.id) ? "★ 已收藏" : "☆ 收藏";
     $("btnModalCompare").textContent = compareList.some((x) => x.id === d.id) ? "✓ 已在比較清單" : "⚖️ 加入比較";
@@ -1291,8 +1359,37 @@
         ${dddHtml}
         <span style="margin-left:auto;"><b>💉 正向途徑：</b> ${routesHtml}</span>
         ${prohibHtml}
+        <button type="button" class="float-trigger-btn" id="btnDrugFloatExplain">🔍 點擊放大・超白話逐句詳解</button>
       </div>
+      <div class="anchor-grid-3">
+        <div class="anchor-card"><div class="anchor-card-lbl">💊 藥理分類與途徑</div><div class="anchor-card-val">${escapeHtml(d.cls_zh || d.cls || "成人用藥")} · ${escapeHtml((d.routes || []).join(", ") || "詳見劑量表")}</div></div>
+        <div class="anchor-card"><div class="anchor-card-lbl">🧪 肝腎／TDM 標記</div><div class="anchor-card-val">${[dFlags.renal ? "有腎調藥" : "", dFlags.hepatic ? "有肝調藥" : "", dFlags.tdm ? "TDM 監測" : ""].filter(Boolean).join(" · ") || "依標準成人劑量"}</div></div>
+        <div class="anchor-card"><div class="anchor-card-lbl">🚨 安全警訊等級</div><div class="anchor-card-val">${dFlags.bbw ? "🚨 含黑框警訊 (BBW)" : dFlags.preg ? "🤱 含孕哺警訊" : "請核對禁忌與交互作用"}</div></div>
+      </div>
+      ${buildFiveStepSvg([
+        { title: "1. 核對適應症", sub: d.cls_zh || "成人實證用途" },
+        { title: "2. 確認給藥途徑", sub: (d.routes || []).slice(0, 2).join("/") || "依仿單" },
+        { title: "3. 病人肝腎比對", sub: `CrCl ${fmt(m.crcl, 0)} / ${m.liver === "normal" ? "肝正常" : "CP-" + m.liver}` },
+        { title: "4. 防呆禁忌核對", sub: dFlags.bbw ? "必看黑框警訊" : "禁忌與交互作用" },
+        { title: "5. 療效與 TDM", sub: dFlags.tdm ? "追蹤血中濃度" : "監測臨床指標" },
+      ])}
     `;
+
+    // Amber Guardrail Box (strictly derived from this drug's own prohibited_routes / boxed_warning / contraindicated adj rows / safety_bullets)
+    const guardItems = [];
+    if (d.prohibited_routes && d.prohibited_routes.length) guardItems.push(`⛔ 明確禁用途徑：${d.prohibited_routes.join(", ")}`);
+    if (dFlags.bbw && d.sections && d.sections.boxed_warning && d.sections.boxed_warning.length) {
+      guardItems.push(`🚨 黑框警訊：${trimCompleteSentence(d.sections.boxed_warning[0].text, 160)}`);
+    }
+    (d.adj_table || []).filter((r) => /contraindicat|avoid use|do not use/i.test(r.action || "")).slice(0, 2).forEach((r) => {
+      guardItems.push(`🧪 ${r.cond_zh || r.cond}：${r.action_zh || r.action}`);
+    });
+    if (!guardItems.length && d.safety_bullets && d.safety_bullets.length) {
+      guardItems.push(`⚠️ ${d.safety_bullets[0].text_zh || d.safety_bullets[0].text}`);
+    }
+    if (guardItems.length) {
+      html += `<div class="guardrail-box"><div class="guardrail-title">🛡️ 臨床防呆鐵則（源自本藥實證警訊）</div><ul class="bullet-list">${guardItems.map((g) => `<li>${highlightClinicalText(g)}</li>`).join("")}</ul></div>`;
+    }
 
     // Same-class ATC4 Siblings quick switcher strip inside modal!
     if (d.atc4 && d.atc4.length) {
@@ -1449,25 +1546,29 @@
       `;
     }
 
-    // 4. Extra Clinical Sections (Keep Indications disease names in crisp English with explicit disclosure!)
+    // 4. Extra Clinical Sections (All 14 sections unlocked; redundant narrative sections collapsed in 'all' view!)
     for (const sd of availExtra) {
       if (modalSectionFilter !== "all" && modalSectionFilter !== sd.key) continue;
       const forceEnInd = sd.key === "indications" && displayLang === "zh";
       const sectionLang = forceEnInd ? "en" : displayLang;
+      const innerBlocks = d.sections[sd.key]
+        .map(
+          (blk) => `
+        <div style="margin-bottom:10px;">
+          <div style="margin-bottom:6px;">${sourceBadgeHtml(blk.source)}</div>
+          ${renderRichBulletCards(blk.text, sectionLang, blk.text_zh)}
+        </div>
+      `
+        )
+        .join("");
+      const bodyHtml = sd.narrative && modalSectionFilter === "all"
+        ? `<details class="collapsible-narrative"><summary>📖 展開「${sd.short}」完整原始段落（共 ${d.sections[sd.key].length} 個來源）</summary><div style="margin-top:8px;">${innerBlocks}</div></details>`
+        : innerBlocks;
       html += `
         <div class="modal-section ${sd.cls}">
           <h3 class="modal-section-title">${sd.icon} ${sd.title}</h3>
           ${forceEnInd ? '<div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">ℹ️ 適應症與病名依臨床慣例以英文原文呈現。</div>' : ""}
-          ${d.sections[sd.key]
-            .map(
-              (blk) => `
-            <div style="margin-bottom:10px;">
-              <div style="margin-bottom:6px;">${sourceBadgeHtml(blk.source)}</div>
-              ${renderRichBulletCards(blk.text, sectionLang, blk.text_zh)}
-            </div>
-          `
-            )
-            .join("")}
+          ${bodyHtml}
         </div>
       `;
     }
@@ -1514,11 +1615,20 @@
         if (fObj) openRawPdfModal(d, fObj);
       });
     });
+    $("btnDrugFloatExplain")?.addEventListener("click", () => {
+      const items = [];
+      (d.dosing_table || []).slice(0, 4).forEach((r) => items.push({ lbl: `💊 ${r.ind} (${r.route})`, en: r.dose, zh: r.dose_zh || "" }));
+      (d.adj_table || []).slice(0, 4).forEach((r) => items.push({ lbl: `🧪 ${r.cond_zh || r.cond}`, en: r.action, zh: r.action_zh || "" }));
+      (d.safety_bullets || []).slice(0, 4).forEach((b) => items.push({ lbl: "⚠️ 安全警訊", en: b.text, zh: b.text_zh || "" }));
+      openFloatExplain(`${d.name} 超白話逐句詳解`, items);
+    });
   }
 
   function closeDetailModal() {
+    closeFloatExplain();
     $("detailModal").classList.remove("open");
     currentModalDrug = null;
+    currentModalLab = null;
     currentModalTopic = null;
     if (lastFocusEl && typeof lastFocusEl.focus === "function") lastFocusEl.focus();
   }
@@ -1587,11 +1697,13 @@
                       if (!blks || !blks.length) return `<td style="color:var(--text-muted);">未收錄</td>`;
                       // Show ALL sources without arbitrary 750-char mid-word slicing!
                       const fullTxt = blks.map((b) => `[${b.source}] ${b.text}`).join("\n");
+                      const fullZh = blks.map((b) => b.text_zh ? `[${b.source}] ${b.text_zh}` : "").filter(Boolean).join("\n");
                       const shortTxt = trimCompleteSentence(fullTxt, 520);
+                      const shortZh = fullZh ? trimCompleteSentence(fullZh, 360) : "";
                       const isLong = fullTxt.length > shortTxt.length + 20;
                       return `<td>
-                        ${renderLocalizedBlock(shortTxt, displayLang)}
-                        ${isLong ? `<details style="margin-top:6px;"><summary style="cursor:pointer;color:var(--primary);font-weight:700;font-size:12px;">展開完整內容（共 ${blks.length} 個來源）</summary><div style="margin-top:6px;">${renderLocalizedBlock(fullTxt, displayLang)}</div></details>` : ""}
+                        ${renderLocalizedBlock(shortTxt, displayLang, shortZh)}
+                        ${isLong ? `<details style="margin-top:6px;"><summary style="cursor:pointer;color:var(--primary);font-weight:700;font-size:12px;">展開完整內容（共 ${blks.length} 個來源）</summary><div style="margin-top:6px;">${renderLocalizedBlock(fullTxt, displayLang, fullZh)}</div></details>` : ""}
                       </td>`;
                     })
                     .join("");
@@ -1653,7 +1765,7 @@
     const filtered = LABS_INDEX.filter((item) => {
       if (activeLabPanel !== "ALL" && item.panel !== activeLabPanel) return false;
       if (q) {
-        const hay = `${item.title} ${item.panel_zh} ${item.panel_en} ${(item.keywords || []).join(" ")} ${item.snip}`.toLowerCase();
+        const hay = `${item.title} ${item.title_zh || ""} ${item.panel_zh} ${item.panel_en} ${(item.keywords || []).join(" ")} ${item.snip} ${item.snip_zh || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1675,7 +1787,10 @@
         (item) => `
       <div class="drug-card" data-open-lab="${escapeHtml(item.id)}" data-lab-panel="${escapeHtml(item.panel)}">
         <div class="drug-card-head">
-          <div class="drug-card-title">${escapeHtml(item.title)}</div>
+          <div>
+            <div class="drug-card-title">${escapeHtml(displayLang === "en" ? item.title : (item.title_zh || item.title))}</div>
+            ${item.title_zh && displayLang !== "en" ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">${escapeHtml(item.title)}</div>` : ""}
+          </div>
           <span class="badge badge-info">UpToDate</span>
         </div>
         <div class="drug-card-meta">
@@ -1738,15 +1853,23 @@
   function renderLabModalContent() {
     const lab = currentModalLab;
     if (!lab) return;
-    $("detailModalTitle").textContent = lab.title;
-    $("detailModalSub").textContent = `UpToDate 成人檢驗數值判讀個論 · ${lab.panel_zh} (${lab.panel_en})${lab.updated ? " · " + lab.updated : ""}`;
+    $("detailModalTitle").textContent = displayLang === "en" ? lab.title : (lab.title_zh || lab.title);
+    $("detailModalSub").textContent = `${lab.title} · UpToDate 成人檢驗判讀 · ${lab.panel_zh} (${lab.panel_en})${lab.updated ? " · " + lab.updated : ""}`;
 
     let html = `
       <div class="meta-strip">
         <span><b>🔬 檢驗系統：</b> <span class="badge badge-violet">${escapeHtml(lab.panel_zh)}</span></span>
         <span><b>📄 格式：</b> <span class="badge badge-info">UpToDate DOCX（表格已通過欄數檢核）</span></span>
         ${(lab.keywords || []).length ? `<span><b>🏷️ 關聯指標：</b> ${(lab.keywords || []).slice(0, 6).map((k) => `<span class="badge badge-cat">${escapeHtml(k)}</span>`).join(" ")}</span>` : ""}
+        <button type="button" class="float-trigger-btn" id="btnLabFloatExplain">🔍 點擊放大・超白話逐句詳解</button>
       </div>
+      ${buildFiveStepSvg([
+        { title: "1. 確認異常數值", sub: lab.panel_zh },
+        { title: "2. 排除檢體干擾", sub: "核對參考區間" },
+        { title: "3. 依流程分層", sub: "初步評估與鑑別" },
+        { title: "4. 追查藥物/病因", sub: "整合病史與用藥" },
+        { title: "5. 處置與追蹤", sub: "依指引安排複驗" },
+      ])}
     `;
 
     for (const sec of lab.sections || []) {
@@ -1793,6 +1916,16 @@
 
     html += `<div class="source-tag"><b>書目來源：</b>UpToDate Lab Interpretation · <code>${escapeHtml(lab.file)}</code>（DOCX 表格已完成 <code>w:gridSpan</code> / <code>w:vMerge</code> 二維格線展開；本機離線呈現，不外傳任何內容）</div>`;
     $("detailModalBody").innerHTML = html;
+    $("btnLabFloatExplain")?.addEventListener("click", () => {
+      const items = [];
+      (lab.sections || []).forEach((sec) => {
+        const pzs = sec.paragraphs_zh || [];
+        (sec.paragraphs || []).slice(0, 3).forEach((p, idx) => {
+          items.push({ lbl: `🔬 ${sec.heading_zh || sec.heading}`, en: p, zh: pzs[idx] || "" });
+        });
+      });
+      openFloatExplain(`${lab.title_zh || lab.title} 逐句詳解`, items);
+    });
   }
 
   // --- UpToDate-Style 2-Level Adult Disease & Symptom Topics Library (3,911 Unique Topics, 18 Specialties) ---
@@ -1865,7 +1998,7 @@
         specObj.subcategories
           .map(
             (sc) =>
-              `<button type="button" class="sub-chip ${activeTopicSub === sc.name ? "active" : ""}" data-tsub="${escapeHtml(sc.name)}">${escapeHtml(sc.name)} (${sc.count})</button>`
+              `<button type="button" class="sub-chip ${activeTopicSub === sc.name ? "active" : ""}" data-tsub="${escapeHtml(sc.name)}">${escapeHtml(sc.zh || sc.name)} (${sc.count})</button>`
           )
           .join("");
       $("topicSubBar").querySelectorAll("[data-tsub]").forEach((btn) => {
@@ -1893,7 +2026,7 @@
       }
       if (activeTopicSub !== "ALL" && t.sub !== activeTopicSub) return false;
       if (q) {
-        const hay = `${t.title} ${specZhMap[t.spec] || ""} ${t.spec} ${t.sub} ${t.snip}`.toLowerCase();
+        const hay = `${t.title} ${specZhMap[t.spec] || ""} ${t.spec} ${t.sub} ${t.sub_zh || ""} ${t.snip} ${t.snip_zh || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1921,7 +2054,7 @@
         </div>
         <div class="drug-card-meta">
           <span class="badge badge-info">${escapeHtml(specZhMap[t.spec] || t.spec)}</span>
-          ${t.sub && t.sub !== "General" ? `<span class="badge badge-cat">${escapeHtml(t.sub)}</span>` : ""}
+          ${t.sub_zh || (t.sub && t.sub !== "General") ? `<span class="badge badge-cat">${escapeHtml(t.sub_zh || t.sub)}</span>` : ""}
           <span class="badge badge-cat">${t.updated ? "Updated " + escapeHtml(t.updated) : "來源日期待核對"}</span>
           ${t.cross_age ? '<span class="badge badge-warning">跨年齡主題</span>' : ""}
         </div>
@@ -1997,10 +2130,34 @@
     if (!t) return;
     const specObj = TOPICS_META ? TOPICS_META.specialties.find((s) => s.slug === t.spec) : null;
     const specLbl = specObj ? `${specObj.zh} (${specObj.en})` : t.spec;
+    const cleanSubZh = t.sub_zh || (specObj ? `${specObj.zh}・綜合專論` : "成人臨床專論");
     $("detailModalTitle").textContent = t.title;
-    $("detailModalSub").textContent = `成人疾病與症狀專論 · ${specLbl}${t.sub ? " › " + t.sub : ""} · ${t.updated ? "Updated " + t.updated : "來源日期待核對"}`;
+    $("detailModalSub").textContent = `成人疾病與症狀專論 · ${specLbl} › ${cleanSubZh} · ${t.updated ? "Updated " + t.updated : "來源日期待核對"}`;
 
-    let html = "";
+    // Find up to 8 mentioned adult formulary drugs for instant jump chips
+    const topicTextAll = `${t.overview || ""} ${t.management || ""}`.toLowerCase();
+    const jumpDrugs = [];
+    for (const d of DRUG_INDEX) {
+      if (jumpDrugs.length >= 8) break;
+      const nm = d.name;
+      if (nm.length < 6 || /[^A-Za-z\-]/.test(nm)) continue;
+      if (topicTextAll.includes(nm.toLowerCase())) jumpDrugs.push(d);
+    }
+
+    let html = `
+      <div class="meta-strip">
+        <span><b>📚 專科：</b> <span class="badge badge-info">${escapeHtml(specLbl)}</span></span>
+        <span><b>📂 次分類：</b> <span class="badge badge-cat">${escapeHtml(cleanSubZh)}</span></span>
+        <button type="button" class="float-trigger-btn" id="btnTopicFloatExplain">🔍 點擊放大・超白話逐句詳解</button>
+      </div>
+      ${buildFiveStepSvg([
+        { title: "1. 臨床定位", sub: cleanSubZh },
+        { title: "2. 總覽與建議", sub: "確認核心定義" },
+        { title: "3. 評估與診斷", sub: t.evaluation ? "檢驗與鑑別" : "臨床症狀評估" },
+        { title: "4. 處置與用藥", sub: t.management ? "實證治療策略" : "依個別風險處置" },
+      ])}
+      ${jumpDrugs.length ? `<div class="drug-jump-strip"><b>💊 關聯成人藥典直達：</b>${jumpDrugs.map((d) => `<button type="button" class="drug-jump-chip" data-topic-jump-drug="${d.id}" data-topic-jump-shard="${d.shard || d.atc1}">${escapeHtml(d.name)}</button>`).join("")}</div>` : ""}
+    `;
     if (t.table_quarantined) {
       html += `<div class="note-box danger" style="margin-top:0;margin-bottom:12px;"><strong>⚠️ 此專論含待核對之複雜表格，已暫停自動抽取避免錯位。</strong>請透過授權原檔查閱原始表格。</div>`;
     }
@@ -2034,6 +2191,16 @@
       </div>
     `;
     $("detailModalBody").innerHTML = html;
+    $("detailModalBody").querySelectorAll("[data-topic-jump-drug]").forEach((btn) => {
+      btn.addEventListener("click", () => openDrugModal(btn.dataset.topicJumpDrug, btn.dataset.topicJumpShard));
+    });
+    $("btnTopicFloatExplain")?.addEventListener("click", () => {
+      const items = [];
+      if (t.overview) items.push({ lbl: "🎯 總覽與建議", en: t.overview, zh: t.overview_zh || "" });
+      if (t.evaluation) items.push({ lbl: "🔬 臨床評估與診斷", en: trimCompleteSentence(t.evaluation, 600), zh: t.evaluation_zh || "" });
+      if (t.management) items.push({ lbl: "💊 處置與治療摘要", en: trimCompleteSentence(t.management, 600), zh: t.management_zh || "" });
+      openFloatExplain(`${t.title} 逐句詳解`, items);
+    });
   }
 
   // --- Adult Clinical Calculators ---
@@ -2129,21 +2296,21 @@
     inp.addEventListener("input", () => {
       const q = inp.value.trim().toLowerCase();
       clr.style.display = q ? "block" : "none";
-      if (q.length < 2) {
+      if (q.length < 1) {
         dd.style.display = "none";
         return;
       }
 
       const drugHits = DRUG_INDEX.filter((d) =>
-        `${d.name} ${(d.aliases || []).join(" ")} ${d.brands} ${d.atc.join(" ")} ${d.cls}`.toLowerCase().includes(q)
+        `${d.name} ${(d.aliases || []).join(" ")} ${d.brands} ${d.atc.join(" ")} ${d.cls} ${d.cls_zh || ""} ${d.snip_zh || ""}`.toLowerCase().includes(q)
       ).slice(0, 7);
 
       const labHits = LABS_INDEX.filter((l) =>
-        `${l.title} ${l.panel_zh} ${l.panel_en} ${(l.keywords || []).join(" ")}`.toLowerCase().includes(q)
+        `${l.title} ${l.title_zh || ""} ${l.panel_zh} ${l.panel_en} ${(l.keywords || []).join(" ")}`.toLowerCase().includes(q)
       ).slice(0, 5);
 
       const topicHits = TOPICS.filter((t) =>
-        `${t.title} ${t.spec} ${t.sub}`.toLowerCase().includes(q)
+        `${t.title} ${t.spec} ${t.sub} ${t.sub_zh || ""} ${t.snip_zh || ""}`.toLowerCase().includes(q)
       ).slice(0, 6);
 
       if (!drugHits.length && !labHits.length && !topicHits.length) {
@@ -2238,6 +2405,7 @@
   function setDisplayLang(lang) {
     displayLang = lang;
     try { localStorage.setItem("cpa_formulary_lang", lang); } catch (_) {}
+    document.querySelectorAll("#topLangGroup [data-tlang]").forEach((b) => b.classList.toggle("active", b.dataset.tlang === lang));
     document.querySelectorAll("#modalLangGroup [data-mlang]").forEach((b) => b.classList.toggle("active", b.dataset.mlang === lang));
     document.querySelectorAll("#cmpLangGroup [data-lang]").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
     if (currentModalDrug) renderDrugModal();
@@ -2406,6 +2574,9 @@
       }, 140);
     });
 
+    document.querySelectorAll("#topLangGroup [data-tlang]").forEach((btn) => {
+      btn.addEventListener("click", () => setDisplayLang(btn.dataset.tlang));
+    });
     document.querySelectorAll("#modalLangGroup [data-mlang]").forEach((btn) => {
       btn.addEventListener("click", () => setDisplayLang(btn.dataset.mlang));
     });
@@ -2413,6 +2584,16 @@
       btn.addEventListener("click", () => setDisplayLang(btn.dataset.lang));
     });
     setDisplayLang(displayLang);
+
+    $("btnCpaFloatClose")?.addEventListener("click", closeFloatExplain);
+    $("cpa-float-backdrop")?.addEventListener("click", (e) => {
+      if (e.target === $("cpa-float-backdrop")) closeFloatExplain();
+    });
+    $("cpa-float-card")?.addEventListener("mouseleave", () => {
+      if (window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+        closeFloatExplain();
+      }
+    });
 
     $("btnModalClose").addEventListener("click", closeDetailModal);
     $("detailModal").addEventListener("click", (e) => {
@@ -2425,7 +2606,8 @@
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        if ($("rawPdfModal").classList.contains("open")) $("rawPdfModal").classList.remove("open");
+        if ($("cpa-float-backdrop")?.classList.contains("open")) closeFloatExplain();
+        else if ($("rawPdfModal").classList.contains("open")) $("rawPdfModal").classList.remove("open");
         else closeDetailModal();
       }
     });

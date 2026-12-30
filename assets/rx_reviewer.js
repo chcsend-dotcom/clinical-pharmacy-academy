@@ -528,6 +528,10 @@
 
     const orders = parseOrderedDrugs(text, api.getIndex());
     const activeOrders = orders.filter((o) => o.status === "active");
+    const outBox = $("rxResultArea");
+    if (outBox) {
+      outBox.innerHTML = '<div class="card" style="text-align:center;padding:24px;color:var(--text-muted);">⏳ 正在載入成人藥典分片並執行離線實證判讀...</div>';
+    }
     const details = await Promise.all(orders.map((o) => api.getDrugDetail(o.drug.id, o.drug.shard || o.drug.atc1)));
     const topics = api.getTopics();
 
@@ -755,7 +759,7 @@
             ${orderAlerts.length ? `<div class="note-box danger" style="margin-top:0;margin-bottom:6px;"><strong>🚨 劑量／頻次異常：</strong>${orderAlerts.map(esc).join("<br/>")}</div>` : ""}
             ${
               exactMatches.length
-                ? `<ul class="bullet-list">${exactMatches.map((x) => `<li><span class="badge badge-ok" style="margin-right:5px;">${esc(x.match.reasons.join(" / "))}</span><b>${esc(x.row.cond)}：</b>${api.highlightClinicalText(x.row.action)}</li>`).join("")}</ul>`
+                ? `<ul class="bullet-list">${exactMatches.map((x) => `<li><span class="badge badge-ok" style="margin-right:5px;">${esc(x.match.reasons.join(" / "))}</span><b>${esc(api.getLocalizedRaw(x.row.cond, "zh", x.row.cond_zh))}：</b>${api.highlightClinicalText(api.getLocalizedRaw(x.row.action, "zh", x.row.action_zh))}</li>`).join("")}</ul>`
                 : manualItems.length
                 ? `<div class="note-box warn" style="margin-top:4px;"><b>⚠️ 需人工確認肝腎／透析條件（共 ${manualItems.length} 筆）：</b>請點擊右上角「開啟成人專論」核對完整調整表。</div>`
                 : `<div style="font-size:12.5px;color:var(--text-muted);">未命中特定腎／肝數值條件；請開啟成人專論核對適應症對應劑量（本系統不以未命中代表已完成劑量判定）。</div>`

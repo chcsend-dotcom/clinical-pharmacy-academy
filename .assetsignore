@@ -1,0 +1,10 @@
+.git/**
+.git
+.wrangler/**
+.wrangler
+.nojekyll
+.assetsignore
+.gitignore
+scripts/**
+scripts
+*.md
